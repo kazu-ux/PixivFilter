@@ -1,6 +1,13 @@
 allowBuilds:
   esbuild: true
 
+packageExtensions:
+  vite@7.3.8:
+    # Preserve the existing optional peer providers during lockfile resolution.
+    optionalDependencies:
+      '@types/node': 24.3.0
+      lightningcss: 1.32.0
+
 minimumReleaseAgeExclude:
   - "@typescript-eslint/eslint-plugin@8.75.0"
   - "@typescript-eslint/parser@8.75.0"
