@@ -32,7 +32,7 @@ export const createTagBlockButton = (tag: string) => {
   spanElementTagNgButton.setAttribute('data-type', 'add');
   spanElementTagNgButton.setAttribute('data-tag-name', tag);
   spanElementTagNgButton.textContent = '[+]';
-  spanElementTagNgButton.onclick = async (event) => {
+  spanElementTagNgButton.onclick = async () => {
     await ChromeStorage.addBlockTag(tag);
     await HideWorks.tag(tag);
   };

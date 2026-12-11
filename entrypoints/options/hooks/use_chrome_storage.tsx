@@ -13,8 +13,6 @@ export function useChromeStorage<T>(
   initialValue: T,
   type: StorageType = 'local'
 ) {
-  const browserType = import.meta.env.BROWSER;
-
   const [value, setValue] = useState<T>(initialValue);
   const storageArea = chrome.storage[type];
 

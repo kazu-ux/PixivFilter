@@ -1,12 +1,3 @@
-const setRequestFlag = async (requestFlag: boolean) => {
-  await chrome.storage.local.set({ requestFlag });
-  return;
-};
-
-const getRequestFlag: () => Promise<boolean> = async () => {
-  return (await chrome.storage.local.get('requestFlag')).requestFlag as boolean;
-};
-
 const setConfig = async (config: Config) => {
   await chrome.storage.local.set({
     blockUsers: config.blockUsers,
@@ -65,15 +56,6 @@ const removeBlockUser = async (Users: BlockUser[]) => {
   return newUsers;
 };
 
-const setWorksData = async (worksData: WorksData) => {
-  await chrome.storage.local.set({ worksData });
-  return;
-};
-
-const getWorksData: () => Promise<WorksData> = async () => {
-  return (await chrome.storage.local.get('worksData')).worksData as WorksData;
-};
-
 const addBlockTag = async (tag: string) => {
   const savedTags = await ChromeStorage.getBlockTags();
   console.log(savedTags);
@@ -120,14 +102,10 @@ const removeBlockTags = async (blockTags: string[]) => {
 };
 
 export const ChromeStorage = {
-  // setRequestFlag,
-  // getRequestFlag,
   setConfig,
   getBlockUsers,
   setBlockUser,
   removeBlockUser,
-  // setWorksData,
-  // getWorksData,
   addBlockTag,
   getBlockTags,
   removeBlockTags,

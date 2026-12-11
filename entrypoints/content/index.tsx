@@ -12,7 +12,7 @@ export default defineContentScript({
   matches: ['https://www.pixiv.net/*'],
   runAt: 'document_start',
 
-  async main(ctx) {
+  async main() {
     const script = document.createElement('script');
     script.setAttribute('type', 'module');
     script.setAttribute('src', chrome.runtime.getURL('filter.js'));
@@ -55,7 +55,7 @@ export default defineContentScript({
     };
 
     const WORK_TAGS_CACHE_KEY = 'pf-work-tags';
-    let workTagsCache: Record<string, string[]> = JSON.parse(
+    const workTagsCache: Record<string, string[]> = JSON.parse(
       sessionStorage.getItem(WORK_TAGS_CACHE_KEY) ?? '{}',
     );
 

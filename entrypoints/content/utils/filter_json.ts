@@ -1,6 +1,6 @@
 const works: WorkData[] = [];
 
-function filterData(data: any): object {
+function filterData(data: unknown): unknown {
   // sessionStorage のパースと Set 生成は再帰呼び出しをまたがず 1 回だけ行う
   const blockUsers: BlockUser[] = JSON.parse(
     sessionStorage.getItem('pf-blockUsers') || '[]'
@@ -11,7 +11,7 @@ function filterData(data: any): object {
   const blockUserIds = new Set(blockUsers.map((u) => u.userId));
   const blockTagSet = new Set(blockTags);
 
-  function _filter(data: any): object {
+  function _filter(data: unknown): unknown {
     if (Array.isArray(data)) {
       const filteredData: WorkData[] = data.filter((item: WorkData) => {
         return (
@@ -34,10 +34,13 @@ function filterData(data: any): object {
       return filteredData;
     }
 
-    for (const key in data) {
-      if (data[key] === null) return data;
-      if (typeof data[key] === 'object') {
-        data[key] = _filter(data[key]);
+    if (typeof data !== 'object' || data === null) return data;
+
+    const record = data as Record<string, unknown>;
+    for (const key in record) {
+      if (record[key] === null) return data;
+      if (typeof record[key] === 'object') {
+        record[key] = _filter(record[key]);
       }
     }
 

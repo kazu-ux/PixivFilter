@@ -11,19 +11,21 @@ import {
 
 export const BlockUser = () => {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isModalOpen, setModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     if (isModalOpen && inputRef.current) {
       inputRef.current.focus();
     }
-    setIsErrorShow(false);
   }, [isModalOpen]);
 
-  const openModal = () => setModalOpen(true);
+  const openModal = () => {
+    setIsErrorShow(false);
+    setIsModalOpen(true);
+  };
   const closeModal = () => {
-    setModalOpen(false);
+    setIsModalOpen(false);
     if (inputRef.current) inputRef.current.value = '';
     setIsErrorShow(false);
   };
@@ -144,9 +146,9 @@ export const BlockUser = () => {
 
       <div className='select-container'>
         <select className='user-select' multiple name='userNames'>
-          {blockUsers.map((user, index) => {
+          {blockUsers.map((user) => {
             return (
-              <option value={user.userId} key={index}>
+              <option value={user.userId} key={user.userId}>
                 {user.userName}
               </option>
             );

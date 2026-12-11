@@ -5,9 +5,7 @@ import { importStr } from '../locales/locales';
 const ExportBotton = () => {
   const [active, setActive] = React.useState(true);
 
-  const onClick = async (
-    event: React.MouseEvent<HTMLButtonElement, MouseEvent>
-  ) => {
+  const onClick = async () => {
     setActive(false);
 
     try {
@@ -23,13 +21,16 @@ const ExportBotton = () => {
       )[0];
       const file = await handle.getFile();
       const text = await file.text();
-      const config: any = JSON.parse(text);
-      if (!(config.blockUsers && config.blockTags)) {
+      const config = JSON.parse(text) as Partial<Config> | null;
+      if (!(config?.blockUsers && config.blockTags)) {
         setActive(true);
         alert('error');
         return;
       }
-      await ChromeStorage.setConfig(config as Config);
+      await ChromeStorage.setConfig({
+        blockUsers: config.blockUsers,
+        blockTags: config.blockTags,
+      });
       setActive(true);
       location.reload();
     } catch (error) {
@@ -62,13 +63,16 @@ const ExportBotton = () => {
           const file = inputFileElement.files?.[0];
           if (!file) return;
           const text = await file.text();
-          const config: any = JSON.parse(text);
-          if (!(config.blockUsers && config.blockTags)) {
+          const config = JSON.parse(text) as Partial<Config> | null;
+          if (!(config?.blockUsers && config.blockTags)) {
             setActive(true);
             alert('error');
             return;
           }
-          await ChromeStorage.setConfig(config as Config);
+          await ChromeStorage.setConfig({
+            blockUsers: config.blockUsers,
+            blockTags: config.blockTags,
+          });
           location.reload();
         } catch (error) {
           if (error instanceof SyntaxError) {

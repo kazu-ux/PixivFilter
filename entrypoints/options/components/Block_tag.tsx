@@ -13,11 +13,11 @@ import {
 export const BlockTag = () => {
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const [isModalOpen, setModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const openModal = () => setModalOpen(true);
+  const openModal = () => setIsModalOpen(true);
   const closeModal = () => {
-    setModalOpen(false);
+    setIsModalOpen(false);
     setInputValue('');
     setIsHidden(true);
   };
@@ -70,9 +70,9 @@ export const BlockTag = () => {
 
       <div className='select-container'>
         <select className='tag-select' multiple name='tagNames'>
-          {blockTags.map((tag, index) => {
+          {blockTags.map((tag) => {
             return (
-              <option value={tag} key={index}>
+              <option value={tag} key={tag}>
                 {tag}
               </option>
             );

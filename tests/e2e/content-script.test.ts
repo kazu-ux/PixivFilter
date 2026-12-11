@@ -198,12 +198,6 @@ test('タグブロックボタンをクリックするとタグ付き作品が�
   await tagBlockButton.click();
 
   // そのタグが付いた作品カードが非表示になることを確認
-  const taggedCard = page
-    .locator(`[data-tag-name="${tagName}"]`)
-    .locator('..')
-    .locator('..')
-    .locator('..')
-    .first();
   await expect(
     page.locator(`li:has([data-tag-name="${tagName}"])`).first(),
   ).toHaveCSS('display', 'none', { timeout: 5000 });

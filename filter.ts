@@ -25,7 +25,6 @@ const originalFetch = window.fetch;
 window.fetch = async function (...args) {
   // リクエストの詳細を表示
   const requestUrl = args[0];
-  const requestOptions = args[1] || {};
 
   // 元の fetch を呼び出し
   const response = await originalFetch.apply(this, args);
@@ -46,8 +45,11 @@ window.fetch = async function (...args) {
     // jsonの値が配列のものを全て抽出し、一元化
     const arrays = collectArrays(data);
     // 配列の中からtagsキーを含むものを抽出
-    const filteredArrays: WorkData[] = arrays.filter((item) =>
-      Object.keys(item).includes('tags')
+    const filteredArrays = arrays.filter(
+      (item): item is WorkData =>
+        typeof item === 'object' &&
+        item !== null &&
+        Object.keys(item).includes('tags')
     );
     const currentUrl = document.location.href;
 
