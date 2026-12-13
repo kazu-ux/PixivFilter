@@ -1,3 +1,5 @@
+import { isBlockTags, isBlockUsers } from './validation';
+
 const setConfig = async (config: Config) => {
   await chrome.storage.local.set({
     blockUsers: config.blockUsers,
@@ -26,8 +28,8 @@ const setBlockUser = async (userData: BlockUser) => {
 const getBlockUsers = async () => {
   const savedUsers = (
     await chrome.storage.local.get('blockUsers')
-  ).blockUsers as BlockUser[] | undefined;
-  if (!savedUsers) {
+  ).blockUsers as unknown;
+  if (!isBlockUsers(savedUsers)) {
     return [];
   }
 
@@ -76,9 +78,9 @@ const addBlockTag = async (tag: string) => {
 const getBlockTags = async () => {
   const savedTags = (
     await chrome.storage.local.get('blockTags')
-  ).blockTags as string[] | undefined;
+  ).blockTags as unknown;
 
-  if (!savedTags) return [];
+  if (!isBlockTags(savedTags)) return [];
   return savedTags;
 };
 

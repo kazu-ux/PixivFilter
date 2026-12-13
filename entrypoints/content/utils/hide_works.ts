@@ -5,7 +5,7 @@ export class HideWorks {
 
   static async user(userId: string) {
     const cards = document.querySelectorAll<HTMLElement>(
-      `[data-pf-user-id="${userId}"]`
+      `[data-pf-user-id="${CSS.escape(userId)}"]`
     );
     cards.forEach((card) => {
       card.style.display = 'none';
@@ -14,7 +14,7 @@ export class HideWorks {
 
   static async tag(tagName: string) {
     const works: NodeListOf<HTMLElement> = document.querySelectorAll(
-      `[data-tag-name="${tagName}"]`
+      `[data-tag-name="${CSS.escape(tagName)}"]`
     );
 
     await Promise.all(

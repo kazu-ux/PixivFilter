@@ -1,53 +1,24 @@
-const works: WorkData[] = [];
+import { isRecord } from './filter_bridge';
 
-function filterData(data: unknown): unknown {
-  // sessionStorage のパースと Set 生成は再帰呼び出しをまたがず 1 回だけ行う
-  const blockUsers: BlockUser[] = JSON.parse(
-    sessionStorage.getItem('pf-blockUsers') || '[]'
-  );
-  const blockTags: string[] = JSON.parse(
-    sessionStorage.getItem('pf-blockTags') || '[]'
-  );
-  const blockUserIds = new Set(blockUsers.map((u) => u.userId));
-  const blockTagSet = new Set(blockTags);
-
-  function _filter(data: unknown): unknown {
-    if (Array.isArray(data)) {
-      const filteredData: WorkData[] = data.filter((item: WorkData) => {
-        return (
-          item.isAdContainer ||
-          !(
-            item.tags?.some((tag) => blockTagSet.has(tag)) ||
-            blockUserIds.has(item.userId ?? '')
-          )
-        );
-      });
-
-      const isWork = filteredData.some(
-        (item: WorkData) => item.id && item.userId
-      );
-      if (isWork) {
-        works.push(...filteredData);
-      }
-      console.log('フィルタリング...');
-
-      return filteredData;
-    }
-
-    if (typeof data !== 'object' || data === null) return data;
-
-    const record = data as Record<string, unknown>;
-    for (const key in record) {
-      if (record[key] === null) return data;
-      if (typeof record[key] === 'object') {
-        record[key] = _filter(record[key]);
-      }
-    }
-
-    return data;
+// Only called in the isolated world. Never read settings from page storage.
+export default function filterData(
+  data: unknown,
+  blockUserIds: ReadonlySet<string>,
+  blockTags: ReadonlySet<string>,
+): unknown {
+  if (Array.isArray(data)) {
+    return data.filter((item: unknown) => {
+      if (!isRecord(item) || item.isAdContainer) return true;
+      return !(typeof item.userId === 'string' && blockUserIds.has(item.userId)) &&
+        !(Array.isArray(item.tags) && item.tags.some(
+          (tag: unknown) => typeof tag === 'string' && blockTags.has(tag),
+        ));
+    }).map((item: unknown) => filterData(item, blockUserIds, blockTags));
   }
-
-  return _filter(data);
+  if (isRecord(data)) {
+    for (const key of Object.keys(data)) {
+      data[key] = filterData(data[key], blockUserIds, blockTags);
+    }
+  }
+  return data;
 }
-
-export default filterData;

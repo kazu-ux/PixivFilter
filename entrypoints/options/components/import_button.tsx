@@ -1,6 +1,21 @@
 import { ChromeStorage } from '@/entrypoints/utils/chrome_storage';
+import { isConfig } from '@/entrypoints/utils/validation';
 import React from 'react';
 import { importStr } from '../locales/locales';
+
+const importConfig = async (text: string) => {
+  const config: unknown = JSON.parse(text);
+  if (!isConfig(config)) {
+    alert('error');
+    return false;
+  }
+  await ChromeStorage.setConfig({
+    blockUsers: config.blockUsers,
+    blockTags: config.blockTags,
+  });
+  location.reload();
+  return true;
+};
 
 const ExportBotton = () => {
   const [active, setActive] = React.useState(true);
@@ -21,18 +36,11 @@ const ExportBotton = () => {
       )[0];
       const file = await handle.getFile();
       const text = await file.text();
-      const config = JSON.parse(text) as Partial<Config> | null;
-      if (!(config?.blockUsers && config.blockTags)) {
+      if (!(await importConfig(text))) {
         setActive(true);
-        alert('error');
         return;
       }
-      await ChromeStorage.setConfig({
-        blockUsers: config.blockUsers,
-        blockTags: config.blockTags,
-      });
       setActive(true);
-      location.reload();
     } catch (error) {
       if (error instanceof Error) {
         if (error.name === 'AbortError') {
@@ -63,17 +71,7 @@ const ExportBotton = () => {
           const file = inputFileElement.files?.[0];
           if (!file) return;
           const text = await file.text();
-          const config = JSON.parse(text) as Partial<Config> | null;
-          if (!(config?.blockUsers && config.blockTags)) {
-            setActive(true);
-            alert('error');
-            return;
-          }
-          await ChromeStorage.setConfig({
-            blockUsers: config.blockUsers,
-            blockTags: config.blockTags,
-          });
-          location.reload();
+          await importConfig(text);
         } catch (error) {
           if (error instanceof SyntaxError) {
             setActive(true);

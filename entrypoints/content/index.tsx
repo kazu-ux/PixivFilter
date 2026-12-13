@@ -1,4 +1,11 @@
 import { ChromeStorage } from '../utils/chrome_storage';
+import { isBlockUsers, isBlockTags } from '../utils/validation';
+import collectArrays from './utils/collect_arrays';
+import filterData from './utils/filter_json';
+import {
+  FILTER_REQUEST, FILTER_RESPONSE, isRecord, isRequestId, isWorkTags,
+  parseFilterJson, type WorkTags,
+} from './utils/filter_bridge';
 
 import './styles/style.css';
 import {
@@ -13,38 +20,31 @@ export default defineContentScript({
   runAt: 'document_start',
 
   async main() {
-    const script = document.createElement('script');
-    script.setAttribute('type', 'module');
-    script.setAttribute('src', chrome.runtime.getURL('filter.js'));
-    script.addEventListener('load', () => {
-      console.log('load');
+    // --- In-memory block list cache ---
+    let blockUsers: BlockUser[] = [];
+    let blockTags: string[] = [];
+    let blockUserIds = new Set<string>();
+    const settingsReady = Promise.all([
+      ChromeStorage.getBlockUsers(), ChromeStorage.getBlockTags(),
+    ]).then(([users, tags]) => {
+      blockUsers = users;
+      blockTags = tags;
+      blockUserIds = new Set(users.map((user) => user.userId));
     });
 
-    const head =
-      document.head ||
-      document.getElementsByTagName('head')[0] ||
-      document.documentElement;
-    head.insertBefore(script, head.lastChild);
+    // Remove values left by older versions; keep settings only in this world.
+    sessionStorage.removeItem('pf-blockUsers');
+    sessionStorage.removeItem('pf-blockTags');
+    sessionStorage.removeItem('pf-work-tags');
 
-    // --- In-memory block list cache ---
-    let blockUsers: BlockUser[] = await ChromeStorage.getBlockUsers();
-    let blockTags: string[] = await ChromeStorage.getBlockTags();
-    let blockUserIds = new Set(blockUsers.map((u) => u.userId));
-
-    // filter.ts (main world) は sessionStorage を参照するため同期を保つ
-    sessionStorage.setItem('pf-blockUsers', JSON.stringify(blockUsers));
-    sessionStorage.setItem('pf-blockTags', JSON.stringify(blockTags));
-
-    chrome.storage.onChanged.addListener((changes) => {
-      console.log({ changes });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local') return;
       if (changes.blockTags) {
-        blockTags = changes.blockTags.newValue as string[];
-        sessionStorage.setItem('pf-blockTags', JSON.stringify(blockTags));
+        blockTags = isBlockTags(changes.blockTags.newValue) ? changes.blockTags.newValue : [];
       }
       if (changes.blockUsers) {
-        blockUsers = changes.blockUsers.newValue as BlockUser[];
+        blockUsers = isBlockUsers(changes.blockUsers.newValue) ? changes.blockUsers.newValue : [];
         blockUserIds = new Set(blockUsers.map((u) => u.userId));
-        sessionStorage.setItem('pf-blockUsers', JSON.stringify(blockUsers));
       }
       hideBlockedWorks();
     });
@@ -54,32 +54,30 @@ export default defineContentScript({
       return element.closest('li') ?? element.closest('[class*="col-span"]');
     };
 
-    const WORK_TAGS_CACHE_KEY = 'pf-work-tags';
-    const workTagsCache: Record<string, string[]> = JSON.parse(
-      sessionStorage.getItem(WORK_TAGS_CACHE_KEY) ?? '{}',
-    );
+    const workTagsCache = new Map<string, string[]>();
 
     const targetUrls = ['/tags/', '/search'];
     const isTargetPage = () =>
       targetUrls.some((url) => location.href.includes(url));
 
     // --- Tag container ---
-    const cacheWorkTags = (worksData: WorksData) => {
+    const cacheWorkTags = (worksData: WorkTags[]) => {
       worksData.forEach((workData) => {
         if (workData.tags?.length) {
-          workTagsCache[workData.id] = workData.tags;
+          workTagsCache.set(workData.id, workData.tags);
         }
       });
-      sessionStorage.setItem(WORK_TAGS_CACHE_KEY, JSON.stringify(workTagsCache));
+      while (workTagsCache.size > 5000) {
+        workTagsCache.delete(workTagsCache.keys().next().value!);
+      }
     };
 
-    const setTagContainer = (worksData: WorksData) => {
-      console.log('setTagContainer');
+    const setTagContainer = (worksData: WorkTags[]) => {
       cacheWorkTags(worksData);
 
       worksData.forEach((workData) => {
         const artworkLink = document.querySelector<HTMLElement>(
-          `a[data-gtm-value="${workData.id}"][href*="/artworks/"]`,
+          `a[data-gtm-value="${CSS.escape(workData.id)}"][href*="/artworks/"]`,
         );
         if (!artworkLink) return;
 
@@ -91,28 +89,36 @@ export default defineContentScript({
       });
     };
 
-    window.addEventListener('message', async (event) => {
-      const message: WorksData = event.data;
-      if (message.length === 0) return console.log('message is empty');
-      if (event.origin !== 'https://www.pixiv.net')
-        return console.log({
-          message: 'origin is not pixiv',
-          origin: event.origin,
-        });
-
-      if (!Array.isArray(message)) {
-        return console.log('message is not array');
+    window.addEventListener('message', async (event: MessageEvent<unknown>) => {
+      if (event.source !== window || event.origin !== location.origin) return;
+      const message = event.data;
+      if (!isRecord(message) || message.type !== FILTER_REQUEST || !isRequestId(message.id)) return;
+      // This is an untrusted page-data interface, not an authenticated channel.
+      // It exposes neither storage operations nor a block-list read operation.
+      try {
+        const data = parseFilterJson(message.json);
+        await settingsReady;
+        const works = collectArrays(data).filter(isWorkTags);
+        const filtered = filterData(data, blockUserIds, new Set(blockTags));
+        window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: JSON.stringify(filtered) }, location.origin);
+        setTagContainer(works);
+        hideBlockedWorks();
+      } catch {
+        window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: null }, location.origin);
       }
-
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      setTagContainer(message);
     });
+
+    // Register the bridge before injecting the fetch hook.
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = chrome.runtime.getURL('filter.js');
+    (document.head ?? document.documentElement).append(script);
 
     // --- Hide blocked works (in-memory リストを使用) ---
     const hideBlockedWorks = () => {
       blockUsers.forEach(({ userId }) => {
         document
-          .querySelectorAll<HTMLElement>(`[data-pf-user-id="${userId}"]`)
+          .querySelectorAll<HTMLElement>(`[data-pf-user-id="${CSS.escape(userId)}"]`)
           .forEach((card) => {
             card.style.display = 'none';
           });
@@ -120,7 +126,7 @@ export default defineContentScript({
 
       blockTags.forEach((tag) => {
         document
-          .querySelectorAll<HTMLElement>(`[data-tag-name="${tag}"]`)
+          .querySelectorAll<HTMLElement>(`[data-tag-name="${CSS.escape(tag)}"]`)
           .forEach((button) => {
             const card = getCardContainer(button);
             if (card instanceof HTMLElement) card.style.display = 'none';
@@ -194,7 +200,7 @@ export default defineContentScript({
           if (!cardContainer) return;
           if (cardContainer.querySelector('.pf-tag-container')) return;
 
-          const tags = workTagsCache[workId];
+          const tags = workTagsCache.get(workId);
           if (!tags?.length) return;
 
           cardContainer.append(createTagContainer(tags));
@@ -218,6 +224,7 @@ export default defineContentScript({
     };
 
     // 初回処理
+    await settingsReady;
     await processAll();
 
     // --- MutationObserver (setInterval の代替) ---
