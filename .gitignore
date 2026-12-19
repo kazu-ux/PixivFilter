@@ -29,8 +29,9 @@ playwright-report/
 *.sln
 *.sw?
 
-# Claude
+# AI instructions
 CLAUDE.md
+/AGENTS.md
 
 # kilo
 .kilo/
