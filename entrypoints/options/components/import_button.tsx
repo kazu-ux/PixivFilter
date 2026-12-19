@@ -64,27 +64,20 @@ const ExportBotton = () => {
       inputFileElement.addEventListener('cancel', () => {
         setActive(true);
       });
-      inputFileElement.addEventListener('change', async () => {
+      inputFileElement.addEventListener('change', () => {
         setActive(true);
-
-        try {
-          const file = inputFileElement.files?.[0];
-          if (!file) return;
-          const text = await file.text();
-          await importConfig(text);
-        } catch (error) {
-          if (error instanceof SyntaxError) {
-            setActive(true);
-            alert('error');
-            return;
-          }
-        }
+        const file = inputFileElement.files?.[0];
+        if (!file) return;
+        file.text().then(importConfig).catch((error: unknown) => {
+          if (error instanceof SyntaxError) alert('error');
+          else console.error(error);
+        });
       });
     }
   };
 
   return (
-    <button className='import-button' onClick={onClick} disabled={!active}>
+    <button className='import-button' onClick={() => { onClick().catch(console.error); }} disabled={!active}>
       {active ? importStr : 'loading...'}
     </button>
   );

@@ -89,7 +89,7 @@ export default defineContentScript({
       });
     };
 
-    window.addEventListener('message', async (event: MessageEvent<unknown>) => {
+    const handleMessage = async (event: MessageEvent<unknown>) => {
       if (event.source !== window || event.origin !== location.origin) return;
       const message = event.data;
       if (!isRecord(message) || message.type !== FILTER_REQUEST || !isRequestId(message.id)) return;
@@ -106,6 +106,9 @@ export default defineContentScript({
       } catch {
         window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: null }, location.origin);
       }
+    };
+    window.addEventListener('message', (event) => {
+      handleMessage(event).catch(console.error);
     });
 
     // Register the bridge before injecting the fetch hook.
@@ -155,7 +158,7 @@ export default defineContentScript({
       return false;
     };
 
-    const processUserElement = async (element: HTMLElement) => {
+    const processUserElement = (element: HTMLElement) => {
       if (!trySetUserId(element)) {
         setTimeout(() => trySetUserId(element), 1000);
       }
@@ -173,7 +176,7 @@ export default defineContentScript({
         element.closest('li') ?? element.closest('[class*="col-span"]');
       const isNovel = !!card?.querySelector('a[href*="/novel/"]');
       if (!isNovel) {
-        wrapper.append(await createTagToggleButton());
+        wrapper.append(createTagToggleButton());
       }
     };
 
@@ -213,11 +216,11 @@ export default defineContentScript({
         root.querySelectorAll<HTMLElement>('[aria-haspopup]'),
       ).filter((el) => el.querySelector('[href*="/users/"]'));
 
-    const processAll = async () => {
+    const processAll = () => {
       if (!isTargetPage()) return;
       const root = document.body ?? document.documentElement;
       const elements = findUserElements(root);
-      await Promise.all(elements.map(processUserElement));
+      elements.forEach(processUserElement);
       processNovelTags();
       applyTagContainerFromCache();
       hideBlockedWorks();
@@ -225,10 +228,10 @@ export default defineContentScript({
 
     // 初回処理
     await settingsReady;
-    await processAll();
+    processAll();
 
     // --- MutationObserver (setInterval の代替) ---
-    const observer = new MutationObserver(async (mutations) => {
+    const observer = new MutationObserver((mutations) => {
       if (!isTargetPage()) return;
 
       const newUserElements: HTMLElement[] = [];
@@ -252,7 +255,7 @@ export default defineContentScript({
 
       if (addedElements.length === 0) return;
 
-      await Promise.all(newUserElements.map(processUserElement));
+      newUserElements.forEach(processUserElement);
 
       addedElements.forEach((el) => {
         processNovelTags(el);

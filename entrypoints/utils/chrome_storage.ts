@@ -26,9 +26,7 @@ const setBlockUser = async (userData: BlockUser) => {
 
 // ストレージからNGユーザーを取得する
 const getBlockUsers = async () => {
-  const savedUsers = (
-    await chrome.storage.local.get('blockUsers')
-  ).blockUsers as unknown;
+  const savedUsers = (await chrome.storage.local.get('blockUsers')).blockUsers;
   if (!isBlockUsers(savedUsers)) {
     return [];
   }
@@ -76,9 +74,7 @@ const addBlockTag = async (tag: string) => {
 };
 
 const getBlockTags = async () => {
-  const savedTags = (
-    await chrome.storage.local.get('blockTags')
-  ).blockTags as unknown;
+  const savedTags = (await chrome.storage.local.get('blockTags')).blockTags;
 
   if (!isBlockTags(savedTags)) return [];
   return savedTags;

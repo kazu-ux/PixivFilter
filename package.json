@@ -14,7 +14,6 @@
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare",
-    "esbuild": "node esbuild.config.mjs",
     "test": "pnpm build && playwright test",
     "test:e2e": "playwright test"
   },
@@ -31,10 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/wicg-file-system-access": "^2023.10.7",
     "@wxt-dev/module-react": "^1.2.2",
-    "concurrently": "^9.2.5",
-    "esbuild": "^0.28.2",
     "eslint": "^10.16.0",
-    "globals": "^17.15.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.75.0",
     "wxt": "^0.21.5"

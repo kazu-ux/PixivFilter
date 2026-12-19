@@ -3,7 +3,7 @@ export class HideWorks {
     return element.closest('li') ?? element.closest('[class*="col-span"]');
   }
 
-  static async user(userId: string) {
+  static user(userId: string) {
     const cards = document.querySelectorAll<HTMLElement>(
       `[data-pf-user-id="${CSS.escape(userId)}"]`
     );
@@ -12,17 +12,14 @@ export class HideWorks {
     });
   }
 
-  static async tag(tagName: string) {
+  static tag(tagName: string) {
     const works: NodeListOf<HTMLElement> = document.querySelectorAll(
       `[data-tag-name="${CSS.escape(tagName)}"]`
     );
 
-    await Promise.all(
-      Array.from(works).map((element) => {
-        const card = HideWorks.getCardContainer(element);
-        if (!card) return;
-        card.style.display = 'none';
-      })
-    );
+    works.forEach((element) => {
+      const card = HideWorks.getCardContainer(element);
+      if (card) card.style.display = 'none';
+    });
   }
 }

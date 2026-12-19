@@ -35,7 +35,7 @@ export const BlockTag = () => {
     }
   }, [isModalOpen]);
 
-  const onClick = async () => {
+  const onClick = () => {
     const select = document.querySelector(
       'select.tag-select'
     ) as HTMLSelectElement;

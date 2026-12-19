@@ -1,9 +1,9 @@
-import globals from 'globals';
+import { defineConfig } from 'eslint/config';
 import pluginJs from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import pluginReact from '@eslint-react/eslint-plugin';
 
-export default [
+export default defineConfig([
   {
     ignores: [
       '.output/**',
@@ -13,17 +13,29 @@ export default [
       '.kilo/**',
     ],
   },
-  {
-    files: ['**/*.{js,mjs,cjs,ts,jsx,tsx}'],
-  },
-  // Global language options
-  { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
-  // Core JavaScript & TypeScript configurations
   pluginJs.configs.recommended,
-  ...tseslint.configs.recommended,
+  {
+    files: ['**/*.{ts,tsx}'],
+    extends: [tseslint.configs.recommended],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['tests/**'],
+    extends: [tseslint.configs.recommendedTypeCheckedOnly],
+  },
+  {
+    files: ['tests/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+    },
+  },
   // React configurations
   {
     ...pluginReact.configs.recommended,
     files: ['**/*.{jsx,tsx}'],
   },
-];
+]);

@@ -7,13 +7,13 @@ export default defineBackground(() => {
     case 'chrome':
       console.log(import.meta.env.CHROME);
       chrome.action.onClicked.addListener(() => {
-        chrome.runtime.openOptionsPage();
+        chrome.runtime.openOptionsPage().catch(console.error);
       });
       break;
     case 'firefox':
       console.log(import.meta.env.FIREFOX);
       browser.browserAction.onClicked.addListener(() => {
-        browser.runtime.openOptionsPage();
+        browser.runtime.openOptionsPage().catch(console.error);
       });
       break;
     default:

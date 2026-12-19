@@ -1,4 +1,3 @@
-import React from 'react';
 import { ChromeStorage } from '../../utils/chrome_storage';
 import { exportStr } from '../locales/locales';
 
@@ -80,7 +79,7 @@ const onClick = async () => {
 
 const ExportBotton = () => {
   return (
-    <button className='export-button' onClick={onClick}>
+    <button className='export-button' onClick={() => { onClick().catch(console.error); }}>
       {exportStr}
     </button>
   );

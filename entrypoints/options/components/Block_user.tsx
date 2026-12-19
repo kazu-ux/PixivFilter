@@ -36,7 +36,7 @@ export const BlockUser = () => {
     BlockUser[]
   >('blockUsers', []);
 
-  const onRemoveClick = async () => {
+  const onRemoveClick = () => {
     const userOptions =
       document.querySelector<HTMLSelectElement>('select.user-select')?.options;
     if (!userOptions) return;
@@ -70,7 +70,7 @@ export const BlockUser = () => {
     const formData = new FormData(e.target as HTMLFormElement);
     const q = formData.get('q');
     // 数字のみ
-    const userId = q?.toString().replace(/[^0-9]/g, '');
+    const userId = typeof q === 'string' ? q.replace(/[^0-9]/g, '') : '';
     if (!userId) {
       setIsLoading(false);
       alert('不正な値です。\nInvalid value.');
@@ -161,7 +161,7 @@ export const BlockUser = () => {
               method='get'
               target='_blank'
               onSubmit={(e) => {
-                onSubmit(e);
+                onSubmit(e).catch(console.error);
               }}
             >
               <div>{addUserDescriptionStr}</div>
@@ -185,11 +185,7 @@ export const BlockUser = () => {
               )}
             </form>
           </Modal>
-          <button
-            onClick={async () => {
-              openModal();
-            }}
-          >
+          <button onClick={openModal}>
             {addButtonStr}
           </button>
           <button

@@ -21,7 +21,7 @@ export const createUserBlockButton = () => {
     if (!userName || !userId) return;
 
     await ChromeStorage.setBlockUser({ userId, userName });
-    await HideWorks.user(userId);
+    HideWorks.user(userId);
   };
   return addButtonElement;
 };
@@ -34,7 +34,7 @@ export const createTagBlockButton = (tag: string) => {
   spanElementTagNgButton.textContent = '[+]';
   spanElementTagNgButton.onclick = async () => {
     await ChromeStorage.addBlockTag(tag);
-    await HideWorks.tag(tag);
+    HideWorks.tag(tag);
   };
   return spanElementTagNgButton;
 };
@@ -63,7 +63,7 @@ export const createTagContainer = (worksTags: string[]) => {
   return divElement;
 };
 
-export const createTagToggleButton = async () => {
+export const createTagToggleButton = () => {
   const toggleButtonElement = document.createElement('span');
   toggleButtonElement.className = 'pf-tag-toggle-button';
   toggleButtonElement.textContent = '▼';
