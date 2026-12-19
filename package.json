@@ -14,7 +14,9 @@
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare",
-    "test": "pnpm build && playwright test",
+    "test": "pnpm build && playwright test --grep-invert @live",
+    "test:live": "pnpm build && playwright test --grep @live",
+    "test:all": "pnpm build && playwright test",
     "test:e2e": "playwright test"
   },
   "dependencies": {
