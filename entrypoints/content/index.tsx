@@ -2,6 +2,7 @@ import { ChromeStorage } from '../utils/chrome_storage';
 import { isBlockUsers, isBlockTags } from '../utils/validation';
 import collectArrays from './utils/collect_arrays';
 import filterData from './utils/filter_json';
+import { getCardContainer, HideWorks } from './utils/hide_works';
 import {
   FILTER_REQUEST, FILTER_RESPONSE, isRecord, isRequestId, isWorkTags,
   parseFilterJson, type WorkTags,
@@ -21,14 +22,12 @@ export default defineContentScript({
 
   async main() {
     // --- In-memory block list cache ---
-    let blockUsers: BlockUser[] = [];
-    let blockTags: string[] = [];
+    let blockTags = new Set<string>();
     let blockUserIds = new Set<string>();
     const settingsReady = Promise.all([
       ChromeStorage.getBlockUsers(), ChromeStorage.getBlockTags(),
     ]).then(([users, tags]) => {
-      blockUsers = users;
-      blockTags = tags;
+      blockTags = new Set(tags);
       blockUserIds = new Set(users.map((user) => user.userId));
     });
 
@@ -40,20 +39,17 @@ export default defineContentScript({
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local') return;
       if (changes.blockTags) {
-        blockTags = isBlockTags(changes.blockTags.newValue) ? changes.blockTags.newValue : [];
+        const tags = changes.blockTags.newValue;
+        blockTags = new Set(isBlockTags(tags) ? tags : []);
       }
       if (changes.blockUsers) {
-        blockUsers = isBlockUsers(changes.blockUsers.newValue) ? changes.blockUsers.newValue : [];
-        blockUserIds = new Set(blockUsers.map((u) => u.userId));
+        const users = changes.blockUsers.newValue;
+        blockUserIds = new Set(isBlockUsers(users) ? users.map(user => user.userId) : []);
       }
       hideBlockedWorks();
     });
 
     // --- Helpers ---
-    const getCardContainer = (element: HTMLElement): Element | null => {
-      return element.closest('li') ?? element.closest('[class*="col-span"]');
-    };
-
     const workTagsCache = new Map<string, string[]>();
 
     const targetUrls = ['/tags/', '/search'];
@@ -99,7 +95,7 @@ export default defineContentScript({
         const data = parseFilterJson(message.json);
         await settingsReady;
         const works = collectArrays(data).filter(isWorkTags);
-        const filtered = filterData(data, blockUserIds, new Set(blockTags));
+        const filtered = filterData(data, blockUserIds, blockTags);
         window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: JSON.stringify(filtered) }, location.origin);
         setTagContainer(works);
         hideBlockedWorks();
@@ -120,30 +116,15 @@ export default defineContentScript({
 
     // --- Hide blocked works (in-memory リストを使用) ---
     const hideBlockedWorks = () => {
-      blockUsers.forEach(({ userId }) => {
-        document
-          .querySelectorAll<HTMLElement>(`[data-pf-user-id="${CSS.escape(userId)}"]`)
-          .forEach((card) => {
-            card.style.display = 'none';
-          });
-      });
-
-      blockTags.forEach((tag) => {
-        document
-          .querySelectorAll<HTMLElement>(`[data-tag-name="${CSS.escape(tag)}"]`)
-          .forEach((button) => {
-            const card = getCardContainer(button);
-            if (card instanceof HTMLElement) card.style.display = 'none';
-          });
-      });
+      blockUserIds.forEach(id => HideWorks.user(id));
+      blockTags.forEach(tag => HideWorks.tag(tag));
     };
 
     // --- User element processing ---
     // data-gtm-value が React hydration 後に付与される場合があるため、
     // 設定できなかった場合は 1 秒後に 1 度だけ再試行する
     const trySetUserId = (element: HTMLElement): boolean => {
-      const card =
-        element.closest('li') ?? element.closest('[class*="col-span"]');
+      const card = getCardContainer(element);
       if (!card || card.hasAttribute('data-pf-user-id')) return true;
 
       const userId = element
@@ -152,7 +133,7 @@ export default defineContentScript({
       if (userId) {
         card.setAttribute('data-pf-user-id', userId);
         if (blockUserIds.has(userId)) {
-          (card as HTMLElement).style.display = 'none';
+          card.style.display = 'none';
         }
         return true;
       }
@@ -173,8 +154,7 @@ export default defineContentScript({
 
       wrapper.append(createUserBlockButton());
 
-      const card =
-        element.closest('li') ?? element.closest('[class*="col-span"]');
+      const card = getCardContainer(element);
       const isNovel = !!card?.querySelector('a[href*="/novel/"]');
       if (!isNovel) {
         wrapper.append(createTagToggleButton());

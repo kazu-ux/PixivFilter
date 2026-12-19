@@ -1,6 +1,6 @@
 import { ChromeStorage } from '../utils/chrome_storage';
 
-import { HideWorks } from './utils/hide_works';
+import { getCardContainer, HideWorks } from './utils/hide_works';
 
 export const createUserBlockButton = () => {
   const addButtonElement = document.createElement('span');
@@ -69,8 +69,7 @@ export const createTagToggleButton = () => {
   toggleButtonElement.textContent = '▼';
   toggleButtonElement.onclick = (event) => {
     const target = event.target as HTMLElement;
-    const card =
-      target.closest('li') ?? target.closest('[class*="col-span"]');
+    const card = getCardContainer(target);
     const selectedTagContainer =
       card?.querySelector<HTMLElement>('.pf-tag-container');
 

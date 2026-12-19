@@ -1,8 +1,9 @@
-export class HideWorks {
-  private static getCardContainer(element: HTMLElement): HTMLElement | null {
-    return element.closest('li') ?? element.closest('[class*="col-span"]');
-  }
+export function getCardContainer(element: Element): HTMLElement | null {
+  const card = element.closest('li') ?? element.closest('[class*="col-span"]');
+  return card instanceof HTMLElement ? card : null;
+}
 
+export class HideWorks {
   static user(userId: string) {
     const cards = document.querySelectorAll<HTMLElement>(
       `[data-pf-user-id="${CSS.escape(userId)}"]`
@@ -18,7 +19,7 @@ export class HideWorks {
     );
 
     works.forEach((element) => {
-      const card = HideWorks.getCardContainer(element);
+      const card = getCardContainer(element);
       if (card) card.style.display = 'none';
     });
   }

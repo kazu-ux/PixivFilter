@@ -3,6 +3,9 @@ import path from 'path';
 
 const extensionPath = path.resolve(process.cwd(), '.output/chrome-mv3');
 
+export const getServiceWorker = async (context: BrowserContext) =>
+  context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
+
 /**
  * Chrome拡張機能を読み込んだブラウザコンテキストを提供するフィクスチャ
  *
@@ -30,10 +33,7 @@ export const test = base.extend<{
 
   // 拡張機能のIDを取得（Service Worker URLから抽出）
   extensionId: async ({ context }, use) => {
-    let [background] = context.serviceWorkers();
-    if (!background) {
-      background = await context.waitForEvent('serviceworker');
-    }
+    const background = await getServiceWorker(context);
     const extensionId = background.url().split('/')[2];
     if (!extensionId) {
       throw new Error(`Could not read extension ID from ${background.url()}`);

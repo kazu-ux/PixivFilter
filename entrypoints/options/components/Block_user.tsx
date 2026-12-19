@@ -96,7 +96,6 @@ export const BlockUser = () => {
       await setBlockUsers([...current, { userName, userId }]);
       closeModal();
     } catch {
-      setIsLoading(false);
       alert(
         'ユーザー名が取得できませんでした。\nThe username could not be retrieved.'
       );

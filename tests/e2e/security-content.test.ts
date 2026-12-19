@@ -1,15 +1,10 @@
-import { expect, test } from './fixtures/extension';
+import { expect, getServiceWorker, test } from './fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 
 const TEST_URL = 'https://www.pixiv.net/tags/synthetic-test';
 const USER_ID = 'user"[data-pf-user-id="injected';
 const ARTWORK_ID = 'work"[data-gtm-value="injected';
 const SPECIAL_TAG = 'quote"tag slash\\tag selector injection x"], [data-tag-name="safe';
-
-const getServiceWorker = async (context: BrowserContext) => {
-  const [worker] = context.serviceWorkers();
-  return worker ?? context.waitForEvent('serviceworker');
-};
 
 const setStorage = async (context: BrowserContext, value: object) => {
   const worker = await getServiceWorker(context);

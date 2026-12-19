@@ -1,14 +1,9 @@
-import { expect, test } from './fixtures/extension';
+import { expect, getServiceWorker, test } from './fixtures/extension';
 import type { BrowserContext, Page } from '@playwright/test';
 
 const existingConfig = {
   blockUsers: [{ userName: 'Existing User', userId: '101' }],
   blockTags: ['existing-tag'],
-};
-
-const getServiceWorker = async (context: BrowserContext) => {
-  const [worker] = context.serviceWorkers();
-  return worker ?? context.waitForEvent('serviceworker');
 };
 
 const openOptions = async (page: Page, extensionId: string) => {

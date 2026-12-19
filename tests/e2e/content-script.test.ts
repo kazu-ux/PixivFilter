@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures/extension';
+import { expect, getServiceWorker, test } from './fixtures/extension';
 
 const TEST_URL = 'https://www.pixiv.net/tags/風景';
 
@@ -6,7 +6,7 @@ test.describe('Pixiv検索ページ', { tag: '@live' }, () => {
   test.describe.configure({ retries: 0, timeout: 60000 });
 
   test.beforeEach(async ({ context, page }) => {
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    const worker = await getServiceWorker(context);
     await worker.evaluate(() => chrome.storage.local.set({ blockUsers: [], blockTags: [] }));
 
     await page.route('**/*', (route) => {

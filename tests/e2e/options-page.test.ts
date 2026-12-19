@@ -1,10 +1,4 @@
-import { expect, test } from './fixtures/extension';
-import type { BrowserContext } from '@playwright/test';
-
-const getServiceWorker = async (context: BrowserContext) => {
-  const [serviceWorker] = context.serviceWorkers();
-  return serviceWorker ?? (await context.waitForEvent('serviceworker'));
-};
+import { expect, getServiceWorker, test } from './fixtures/extension';
 
 test.beforeEach(async ({ context }) => {
   const serviceWorker = await getServiceWorker(context);
