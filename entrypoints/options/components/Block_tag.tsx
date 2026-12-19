@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Modal from './myModal';
 import styles from './Block_tag.module.css';
 import { useChromeStorage } from '../hooks/use_chrome_storage';
@@ -12,7 +12,6 @@ import {
 } from '../locales/locales';
 
 export const BlockTag = () => {
-  const inputRef = useRef<HTMLInputElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -27,12 +26,6 @@ export const BlockTag = () => {
   const { value: blockTags, setValue: setBlockTags } = useChromeStorage('blockTags', isBlockTags);
 
   const isDuplicate = blockTags.includes(inputValue);
-
-  useEffect(() => {
-    if (isModalOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isModalOpen]);
 
   const onClick = () => {
     const select = selectRef.current;
@@ -73,7 +66,7 @@ export const BlockTag = () => {
             >
               <div>{addDescriptionStr}</div>
               <input
-                ref={inputRef}
+                autoFocus
                 type='text'
                 name='keyword'
                 className='input'

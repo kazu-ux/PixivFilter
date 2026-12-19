@@ -25,6 +25,7 @@ test('入力中の重複表示が別画面での登録・削除に追従する',
   const worker = await getServiceWorker(context);
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await page.locator('.tag-add-button').click();
+  await expect(page.locator('input[name="keyword"]')).toBeFocused();
   await page.locator('input[name="keyword"]').fill('external');
   const tagError = page.locator('.modal_overlay form > div').last();
   await worker.evaluate(() => chrome.storage.local.set({ blockTags: ['external'] }));
@@ -34,6 +35,7 @@ test('入力中の重複表示が別画面での登録・削除に追従する',
   await page.keyboard.press('Escape');
 
   await page.locator('.button-container > button').first().click();
+  await expect(page.locator('input[name="q"]')).toBeFocused();
   await page.locator('input[name="q"]').fill('12345');
   const submit = page.locator('.modal_overlay button[type="submit"]');
   await worker.evaluate(() => chrome.storage.local.set({

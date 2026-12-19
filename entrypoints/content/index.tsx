@@ -68,6 +68,12 @@ export default defineContentScript({
       }
     };
 
+    const appendTagContainer = (link: HTMLElement, tags: string[]) => {
+      const card = getCardContainer(link);
+      if (!card || card.querySelector('.pf-tag-container')) return;
+      card.append(createTagContainer(tags));
+    };
+
     const setTagContainer = (worksData: WorkTags[]) => {
       cacheWorkTags(worksData);
 
@@ -75,13 +81,7 @@ export default defineContentScript({
         const artworkLink = document.querySelector<HTMLElement>(
           `a[data-gtm-value="${CSS.escape(workData.id)}"][href*="/artworks/"]`,
         );
-        if (!artworkLink) return;
-
-        const cardContainer = getCardContainer(artworkLink);
-        if (!cardContainer) return;
-        if (cardContainer.querySelector('.pf-tag-container')) return;
-
-        cardContainer.append(createTagContainer(workData.tags));
+        if (artworkLink) appendTagContainer(artworkLink, workData.tags);
       });
     };
 
@@ -180,14 +180,8 @@ export default defineContentScript({
           const workId = link.getAttribute('data-gtm-value');
           if (!workId) return;
 
-          const cardContainer = getCardContainer(link);
-          if (!cardContainer) return;
-          if (cardContainer.querySelector('.pf-tag-container')) return;
-
           const tags = workTagsCache.get(workId);
-          if (!tags?.length) return;
-
-          cardContainer.append(createTagContainer(tags));
+          if (tags?.length) appendTagContainer(link, tags);
         });
     };
 
@@ -251,6 +245,5 @@ export default defineContentScript({
       subtree: true,
     });
 
-    console.log('content script');
   },
 });

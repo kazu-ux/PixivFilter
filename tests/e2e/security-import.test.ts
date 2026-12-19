@@ -40,6 +40,24 @@ const waitForInvalidAlert = (page: Page) =>
     await dialog.accept();
   });
 
+const mockConfigFile = (page: Page, text: string) =>
+  page.evaluate((contents) => {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      configurable: true,
+      value: async () => [{ getFile: async () => new File([contents], 'config.json') }],
+    });
+  }, text);
+
+async function selectFallbackFile(page: Page, text: string) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.import-button').click();
+  await (await chooser).setFiles({
+    name: 'config.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  });
+}
+
 test('file picker accepts valid current and legacy-shaped exports', async ({
   context,
   extensionId,
@@ -58,16 +76,7 @@ test('file picker accepts valid current and legacy-shaped exports', async ({
       legacyMetadata: { version: 1 },
     },
   ]) {
-    await page.evaluate((contents) => {
-      Object.defineProperty(window, 'showOpenFilePicker', {
-        configurable: true,
-        value: async () => [
-          {
-            getFile: async () => new File([JSON.stringify(contents)], 'config.json'),
-          },
-        ],
-      });
-    }, config);
+    await mockConfigFile(page, JSON.stringify(config));
     await page.locator('.import-button').click();
     await expect(page.locator('.user-select option')).toHaveText(config.blockUsers.map(user => user.userName));
     await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
@@ -88,14 +97,7 @@ test('file picker rejects malformed config without replacing settings', async ({
   await openOptions(page, extensionId);
 
   for (const file of invalidFiles) {
-    await page.evaluate((contents) => {
-      Object.defineProperty(window, 'showOpenFilePicker', {
-        configurable: true,
-        value: async () => [
-            { getFile: async () => new File([contents], 'bad.json') },
-        ],
-      });
-    }, file.text);
+    await mockConfigFile(page, file.text);
     const alert = waitForInvalidAlert(page);
     await page.locator('.import-button').click();
     await alert;
@@ -150,37 +152,15 @@ test('fallback picker accepts valid and rejects malformed config', async ({
       },
     });
   });
-  const validChooserPromise = page.waitForEvent('filechooser');
-  await page.locator('.import-button').click();
-  const validChooser = await validChooserPromise;
-  await validChooser.setFiles({
-    name: 'valid.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(JSON.stringify({ blockUsers: [], blockTags: ['imported'] })),
-  });
+  await selectFallbackFile(page, JSON.stringify({ blockUsers: [], blockTags: ['imported'] }));
   await expect(page.locator('.tag-select option')).toHaveText('imported');
   await expect(page.locator('.user-select option')).toHaveCount(0);
   await expect.poll(() => readConfig(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
 
   for (const file of invalidFiles) {
     await worker.evaluate((value) => chrome.storage.local.set(value), existingConfig);
-    await page.evaluate(() => {
-      Object.defineProperty(window, 'showOpenFilePicker', {
-        configurable: true,
-        value: async () => {
-          throw new TypeError('Picker unavailable');
-        },
-      });
-    });
-    const invalidChooserPromise = page.waitForEvent('filechooser');
-    await page.locator('.import-button').click();
-    const invalidChooser = await invalidChooserPromise;
     const alert = waitForInvalidAlert(page);
-    await invalidChooser.setFiles({
-      name: 'invalid.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(file.text),
-    });
+    await selectFallbackFile(page, file.text);
     await alert;
     await expect.poll(() => readConfig(context)).toEqual(existingConfig);
   }

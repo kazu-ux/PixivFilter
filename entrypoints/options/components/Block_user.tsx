@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { useChromeStorage } from '../hooks/use_chrome_storage';
 import { isBlockUsers } from '../../utils/validation';
 import { ChromeStorage } from '../../utils/chrome_storage';
@@ -12,16 +12,9 @@ import {
 } from '../locales/locales';
 
 export const BlockUser = () => {
-  const inputRef = useRef<HTMLInputElement>(null);
   const selectRef = useRef<HTMLSelectElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    if (isModalOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isModalOpen]);
 
   const [inputValue, setInputValue] = useState('');
   const openModal = () => setIsModalOpen(true);
@@ -136,7 +129,7 @@ export const BlockUser = () => {
                 type='text'
                 name='q'
                 autoComplete='off'
-                ref={inputRef}
+                autoFocus
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
               />
