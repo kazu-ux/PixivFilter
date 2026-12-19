@@ -205,13 +205,20 @@ test('ignores malformed bridge messages without exceptions or state changes, the
   const { client, exceptions } = await startExceptionCapture(page);
   const originalStorage = await readStorage(context);
 
-  await page.evaluate(() => {
+  const malformedResult = await page.evaluate(() => new Promise<unknown>((resolve) => {
+    const id = crypto.randomUUID();
+    const listener = (event: MessageEvent) => {
+      if (event.data?.type !== 'pixiv-filter:response:v1' || event.data.id !== id) return;
+      window.removeEventListener('message', listener);
+      resolve(event.data.json);
+    };
+    window.addEventListener('message', listener);
     const messages: unknown[] = [null, [null], ['old-untyped-array'],
       { type: 'wrong:type', id: crypto.randomUUID(), json: '{}' },
-      { type: 'pixiv-filter:request:v1', id: crypto.randomUUID(), json: '{' }];
+      { type: 'pixiv-filter:request:v1', id, json: '{' }];
     for (const message of messages) window.postMessage(message, location.origin);
-  });
-  await page.waitForTimeout(100);
+  }));
+  expect(malformedResult).toBeNull();
   expect(exceptions).toEqual([]);
   expect(await readStorage(context)).toEqual(originalStorage);
   await expect(page.locator('.pf-tag-container')).toHaveCount(0);

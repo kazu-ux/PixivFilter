@@ -28,17 +28,6 @@ const getBlockUsers = async () => {
   return savedUsers;
 };
 
-// ストレージからユーザーを削除する
-const removeBlockUser = async (Users: BlockUser[]) => {
-  const userIds = new Set(Users.map((user) => user.userId));
-  const savedUsers = await ChromeStorage.getBlockUsers();
-  const newUsers = savedUsers.filter((user) => !userIds.has(user.userId));
-
-  await chrome.storage.local.set({ blockUsers: newUsers });
-
-  return newUsers;
-};
-
 const addBlockTag = async (tag: string) => {
   const savedTags = await ChromeStorage.getBlockTags();
 
@@ -55,22 +44,10 @@ const getBlockTags = async () => {
   return savedTags;
 };
 
-const removeBlockTags = async (blockTags: string[]) => {
-  const savedTags = await ChromeStorage.getBlockTags();
-  const selected = new Set(blockTags);
-  const newTags = savedTags.filter((tag) => !selected.has(tag));
-
-  await chrome.storage.local.set({ blockTags: newTags });
-
-  return newTags;
-};
-
 export const ChromeStorage = {
   setConfig,
   getBlockUsers,
   setBlockUser,
-  removeBlockUser,
   addBlockTag,
   getBlockTags,
-  removeBlockTags,
 };

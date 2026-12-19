@@ -27,6 +27,29 @@ test('別画面からの変更と削除を設定画面に反映する', async ({
   await expect(page.locator('.user-select option')).toHaveCount(0);
 });
 
+test('入力中の重複表示が別画面での登録・削除に追従する', async ({ context, extensionId, page }) => {
+  const worker = await getServiceWorker(context);
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await page.locator('.tag-add-button').click();
+  await page.locator('input[name="keyword"]').fill('external');
+  const tagError = page.locator('.modal_overlay form > div').last();
+  await worker.evaluate(() => chrome.storage.local.set({ blockTags: ['external'] }));
+  await expect(tagError).toBeVisible();
+  await worker.evaluate(() => chrome.storage.local.remove('blockTags'));
+  await expect(tagError).toBeHidden();
+  await page.keyboard.press('Escape');
+
+  await page.locator('.button-container > button').first().click();
+  await page.locator('input[name="q"]').fill('12345');
+  const submit = page.locator('.modal_overlay button[type="submit"]');
+  await worker.evaluate(() => chrome.storage.local.set({
+    blockUsers: [{ userName: 'External', userId: '12345' }],
+  }));
+  await expect(submit).toBeDisabled();
+  await worker.evaluate(() => chrome.storage.local.remove('blockUsers'));
+  await expect(submit).toBeEnabled();
+});
+
 test('タグを追加し、重複登録を拒否する', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);

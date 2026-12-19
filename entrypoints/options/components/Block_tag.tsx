@@ -21,13 +21,12 @@ export const BlockTag = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setInputValue('');
-    setIsHidden(true);
   };
 
   const [inputValue, setInputValue] = useState('');
   const { value: blockTags, setValue: setBlockTags } = useChromeStorage('blockTags', isBlockTags);
 
-  const [isHidden, setIsHidden] = useState(true);
+  const isDuplicate = blockTags.includes(inputValue);
 
   useEffect(() => {
     if (isModalOpen && inputRef.current) {
@@ -67,7 +66,7 @@ export const BlockTag = () => {
               onSubmit={(e) => {
                 e.preventDefault();
                 // すでに登録されている場合は追加しない
-                if (blockTags.includes(inputValue)) return;
+                if (isDuplicate) return;
 
                 setBlockTags([...blockTags, inputValue]).then(closeModal).catch(console.error);
               }}
@@ -79,14 +78,10 @@ export const BlockTag = () => {
                 name='keyword'
                 className='input'
                 value={inputValue}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setIsHidden(!blockTags.includes(value));
-                  setInputValue(value);
-                }}
+                onChange={(e) => setInputValue(e.target.value)}
               />
               <button type='submit'>{addButtonStr}</button>
-              <div hidden={isHidden}>{uniqueErrorStr}</div>
+              <div hidden={!isDuplicate}>{uniqueErrorStr}</div>
             </form>
           </Modal>
 

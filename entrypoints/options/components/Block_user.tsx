@@ -23,19 +23,16 @@ export const BlockUser = () => {
     }
   }, [isModalOpen]);
 
-  const openModal = () => {
-    setIsErrorShow(false);
-    setIsModalOpen(true);
-  };
+  const [inputValue, setInputValue] = useState('');
+  const openModal = () => setIsModalOpen(true);
   const closeModal = () => {
     setIsModalOpen(false);
-    if (inputRef.current) inputRef.current.value = '';
-    setIsErrorShow(false);
+    setInputValue('');
   };
 
-  const [isErrorShow, setIsErrorShow] = useState(false);
-
   const { value: blockUsers, setValue: setBlockUsers } = useChromeStorage('blockUsers', isBlockUsers);
+  const userId = inputValue.replace(/[^0-9]/g, '');
+  const isDuplicate = blockUsers.some((user) => user.userId === userId);
 
   const onRemoveClick = () => {
     const select = selectRef.current;
@@ -47,18 +44,9 @@ export const BlockUser = () => {
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const formData = new FormData(e.target as HTMLFormElement);
-    const q = formData.get('q');
-    // 数字のみ
-    const userId = typeof q === 'string' ? q.replace(/[^0-9]/g, '') : '';
+    if (isLoading || isDuplicate) return;
     if (!userId) {
-      setIsLoading(false);
       alert('不正な値です。\nInvalid value.');
-      return;
-    }
-
-    if (blockUsers.some((user) => user.userId === userId)) {
-      setIsErrorShow(true);
       return;
     }
 
@@ -104,10 +92,7 @@ export const BlockUser = () => {
 
       // ユーザー名の取得中に他の画面から追加された設定も保持する。
       const current = await ChromeStorage.getBlockUsers();
-      if (current.some((user) => user.userId === userId)) {
-        setIsErrorShow(true);
-        return;
-      }
+      if (current.some((user) => user.userId === userId)) return;
       await setBlockUsers([...current, { userName, userId }]);
       closeModal();
     } catch {
@@ -153,17 +138,13 @@ export const BlockUser = () => {
                 name='q'
                 autoComplete='off'
                 ref={inputRef}
-                onChange={(e) => {
-                  const userId = e.target.value.replace(/[^0-9]/g, '');
-                  if (blockUsers.find((user) => user.userId === userId))
-                    setIsErrorShow(true);
-                  else setIsErrorShow(false);
-                }}
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
               />
-              <button type='submit' disabled={isLoading || isErrorShow}>
+              <button type='submit' disabled={isLoading || isDuplicate}>
                 {isLoading ? <span className='loader'></span> : addButtonStr}
               </button>
-              {isErrorShow && (
+              {isDuplicate && (
                 <div className='user-hidden'>{uniqueErrorStr}</div>
               )}
             </form>
