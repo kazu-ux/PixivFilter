@@ -63,7 +63,7 @@ export default defineContentScript({
     // --- Tag container ---
     const cacheWorkTags = (worksData: WorkTags[]) => {
       worksData.forEach((workData) => {
-        if (workData.tags?.length) {
+        if (workData.tags.length) {
           workTagsCache.set(workData.id, workData.tags);
         }
       });
@@ -115,7 +115,8 @@ export default defineContentScript({
     const script = document.createElement('script');
     script.type = 'module';
     script.src = chrome.runtime.getURL('filter.js');
-    (document.head ?? document.documentElement).append(script);
+    // document_start では head や body がまだない場合がある。
+    (document.querySelector('head') ?? document.documentElement).append(script);
 
     // --- Hide blocked works (in-memory リストを使用) ---
     const hideBlockedWorks = () => {
@@ -218,7 +219,7 @@ export default defineContentScript({
 
     const processAll = () => {
       if (!isTargetPage()) return;
-      const root = document.body ?? document.documentElement;
+      const root = document.querySelector('body') ?? document.documentElement;
       const elements = findUserElements(root);
       elements.forEach(processUserElement);
       processNovelTags();
@@ -244,7 +245,7 @@ export default defineContentScript({
           addedElements.push(el);
 
           if (
-            el.matches?.('[aria-haspopup]') &&
+            el.matches('[aria-haspopup]') &&
             el.querySelector('[href*="/users/"]')
           ) {
             newUserElements.push(el);
@@ -265,7 +266,7 @@ export default defineContentScript({
       hideBlockedWorks();
     });
 
-    observer.observe(document.body ?? document.documentElement, {
+    observer.observe(document.querySelector('body') ?? document.documentElement, {
       childList: true,
       subtree: true,
     });

@@ -4,6 +4,8 @@
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "allowUmdGlobalAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "types": ["chrome", "wicg-file-system-access"]
   }
 }

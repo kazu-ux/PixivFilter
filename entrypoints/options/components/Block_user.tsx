@@ -13,6 +13,7 @@ import {
 
 export const BlockUser = () => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -37,29 +38,10 @@ export const BlockUser = () => {
   const { value: blockUsers, setValue: setBlockUsers } = useChromeStorage('blockUsers', isBlockUsers);
 
   const onRemoveClick = () => {
-    const userOptions =
-      document.querySelector<HTMLSelectElement>('select.user-select')?.options;
-    if (!userOptions) return;
-
-    const selectedUsers = Array.from(userOptions)
-      .map((option) => {
-        if (option.selected) {
-          const userName = option.textContent;
-          const userId = option.getAttribute('value');
-          if (!(userName && userId)) return;
-
-          return { userName: userName, userId: userId };
-        }
-      })
-      .filter(Boolean)
-      .filter((item): item is NonNullable<typeof item> => item !== null);
-    if (!selectedUsers.includes) return;
-
-    const diffUsers = blockUsers.filter(
-      (user) => !selectedUsers.map((user) => user.userId).includes(user.userId)
-    );
-
-    setBlockUsers(diffUsers).then(() => { userOptions.selectedIndex = -1; }).catch(console.error);
+    const select = selectRef.current;
+    if (!select || select.selectedOptions.length === 0) return;
+    const selected = new Set(Array.from(select.selectedOptions, option => option.value));
+    setBlockUsers(blockUsers.filter(user => !selected.has(user.userId))).catch(console.error);
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -146,7 +128,7 @@ export const BlockUser = () => {
       </div>
 
       <div className='select-container'>
-        <select className='user-select' multiple name='userNames'>
+        <select ref={selectRef} className='user-select' multiple name='userNames'>
           {blockUsers.map((user) => {
             return (
               <option value={user.userId} key={user.userId}>

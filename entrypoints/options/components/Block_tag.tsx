@@ -13,6 +13,7 @@ import {
 
 export const BlockTag = () => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -35,28 +36,10 @@ export const BlockTag = () => {
   }, [isModalOpen]);
 
   const onClick = () => {
-    const select = document.querySelector(
-      'select.tag-select'
-    ) as HTMLSelectElement;
-    const tagOptions = select.options;
-    const allTags = Array.from(tagOptions).map((option) => option.value);
-    const selectedTags = Array.from(tagOptions)
-      .map((option) => {
-        if (option.selected) {
-          const tagName = option.textContent;
-          if (!tagName) return;
-
-          return tagName;
-        }
-      })
-      .filter(Boolean)
-      .filter((item): item is NonNullable<typeof item> => item !== null); // undefined を除く
-
-    if (!selectedTags.includes) return;
-
-    // 2つの配列の差分を抽出
-    const diffTags = allTags.filter((tag) => !selectedTags.includes(tag));
-    setBlockTags(diffTags).then(() => { select.selectedIndex = -1; }).catch(console.error);
+    const select = selectRef.current;
+    if (!select || select.selectedOptions.length === 0) return;
+    const selected = new Set(Array.from(select.selectedOptions, option => option.value));
+    setBlockTags(blockTags.filter(tag => !selected.has(tag))).catch(console.error);
   };
 
   return (
@@ -67,7 +50,7 @@ export const BlockTag = () => {
       </div>
 
       <div className='select-container'>
-        <select className='tag-select' multiple name='tagNames'>
+        <select ref={selectRef} className='tag-select' multiple name='tagNames'>
           {blockTags.map((tag) => {
             return (
               <option value={tag} key={tag}>

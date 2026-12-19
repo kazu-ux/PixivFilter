@@ -252,7 +252,8 @@ test('fails open on bridge timeout and ignores wrong-correlation responses', asy
   const result = await page.evaluate(async () => {
     const originalPost = window.postMessage.bind(window);
     window.postMessage = function (message: unknown, targetOrigin: string | WindowPostMessageOptions = {}, transfer?: Transferable[]) {
-      if ((message as { type?: string })?.type === 'pixiv-filter:request:v1') {
+      if (typeof message === 'object' && message !== null && 'type' in message &&
+          message.type === 'pixiv-filter:request:v1') {
         originalPost({ type: 'pixiv-filter:response:v1', id: crypto.randomUUID(), json: '{"ok":false}' }, location.origin);
         return;
       }

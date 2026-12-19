@@ -12,12 +12,6 @@ const setConfig = async (config: Config) => {
 const setBlockUser = async (userData: BlockUser) => {
   const savedUsers = await ChromeStorage.getBlockUsers();
 
-  if (!savedUsers) {
-    await chrome.storage.local.set({ blockUsers: [userData] });
-    console.log('空っぽ');
-    return;
-  }
-
   const newUsers = savedUsers.concat(userData);
 
   await chrome.storage.local.set({ blockUsers: newUsers });
@@ -36,38 +30,19 @@ const getBlockUsers = async () => {
 
 // ストレージからユーザーを削除する
 const removeBlockUser = async (Users: BlockUser[]) => {
-  const userIds: string[] = Users.map((user) => user.userId);
-
-  const sevedUsers = await ChromeStorage.getBlockUsers();
-  if (!sevedUsers) return [];
-
-  const newUsers = sevedUsers
-    .map((user) => {
-      if (!userIds.includes(user.userId)) {
-        return user;
-      }
-    })
-    .filter(Boolean)
-    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const userIds = new Set(Users.map((user) => user.userId));
+  const savedUsers = await ChromeStorage.getBlockUsers();
+  const newUsers = savedUsers.filter((user) => !userIds.has(user.userId));
 
   await chrome.storage.local.set({ blockUsers: newUsers });
 
-  console.log(newUsers);
   return newUsers;
 };
 
 const addBlockTag = async (tag: string) => {
   const savedTags = await ChromeStorage.getBlockTags();
-  console.log(savedTags);
-
-  if (!savedTags) {
-    await chrome.storage.local.set({ blockTags: [tag] });
-    console.log('空っぽ');
-    return;
-  }
 
   const newTags = savedTags.concat(tag);
-  console.log(newTags);
 
   await chrome.storage.local.set({ blockTags: newTags });
   return;
@@ -82,20 +57,11 @@ const getBlockTags = async () => {
 
 const removeBlockTags = async (blockTags: string[]) => {
   const savedTags = await ChromeStorage.getBlockTags();
-  if (!savedTags) return [];
-
-  const newTags = savedTags
-    .map((tag) => {
-      if (!blockTags.includes(tag)) {
-        return tag;
-      }
-    })
-    .filter(Boolean)
-    .filter((item): item is NonNullable<typeof item> => item !== null);
+  const selected = new Set(blockTags);
+  const newTags = savedTags.filter((tag) => !selected.has(tag));
 
   await chrome.storage.local.set({ blockTags: newTags });
 
-  console.log(newTags);
   return newTags;
 };
 
