@@ -13,7 +13,6 @@ const importConfig = async (text: string) => {
     blockUsers: config.blockUsers,
     blockTags: config.blockTags,
   });
-  location.reload();
   return true;
 };
 

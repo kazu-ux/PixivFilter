@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useChromeStorage } from '../hooks/use_chrome_storage';
+import { isBlockUsers } from '../../utils/validation';
+import { ChromeStorage } from '../../utils/chrome_storage';
 import Modal from './myModal';
 import {
   addButtonStr,
@@ -32,9 +34,7 @@ export const BlockUser = () => {
 
   const [isErrorShow, setIsErrorShow] = useState(false);
 
-  const { value: blockUsers, setValue: setBlockUsers } = useChromeStorage<
-    BlockUser[]
-  >('blockUsers', []);
+  const { value: blockUsers, setValue: setBlockUsers } = useChromeStorage('blockUsers', isBlockUsers);
 
   const onRemoveClick = () => {
     const userOptions =
@@ -59,9 +59,7 @@ export const BlockUser = () => {
       (user) => !selectedUsers.map((user) => user.userId).includes(user.userId)
     );
 
-    setBlockUsers(diffUsers);
-
-    userOptions.selectedIndex = -1;
+    setBlockUsers(diffUsers).then(() => { userOptions.selectedIndex = -1; }).catch(console.error);
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -122,10 +120,13 @@ export const BlockUser = () => {
 
       if (!userName) throw new Error('Pixiv user name was missing');
 
-      setBlockUsers([
-        ...blockUsers,
-        { userName, userId },
-      ]);
+      // ユーザー名の取得中に他の画面から追加された設定も保持する。
+      const current = await ChromeStorage.getBlockUsers();
+      if (current.some((user) => user.userId === userId)) {
+        setIsErrorShow(true);
+        return;
+      }
+      await setBlockUsers([...current, { userName, userId }]);
       closeModal();
     } catch {
       setIsLoading(false);

@@ -53,6 +53,8 @@ test('file picker accepts valid current and legacy-shaped exports', async ({
   const page = await context.newPage();
   await openOptions(page, extensionId);
 
+  const navigations: string[] = [];
+  page.on('framenavigated', (frame) => navigations.push(frame.url()));
   for (const config of [
     { blockUsers: [{ userName: 'Imported', userId: '202' }], blockTags: ['tag'] },
     {
@@ -71,9 +73,10 @@ test('file picker accepts valid current and legacy-shaped exports', async ({
         ],
       });
     }, config);
-    const reload = page.waitForEvent('load');
     await page.locator('.import-button').click();
-    await reload;
+    await expect(page.locator('.user-select option')).toHaveText(config.blockUsers.map(user => user.userName));
+    await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
+    expect(navigations).toEqual([]);
     await expect.poll(() => readConfig(context)).toEqual({
       blockUsers: config.blockUsers,
       blockTags: config.blockTags,
@@ -122,7 +125,6 @@ test('fallback picker accepts valid and rejects malformed config', async ({
     });
   });
   const validChooserPromise = page.waitForEvent('filechooser');
-  const reload = page.waitForEvent('load');
   await page.locator('.import-button').click();
   const validChooser = await validChooserPromise;
   await validChooser.setFiles({
@@ -130,7 +132,8 @@ test('fallback picker accepts valid and rejects malformed config', async ({
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ blockUsers: [], blockTags: ['imported'] })),
   });
-  await reload;
+  await expect(page.locator('.tag-select option')).toHaveText('imported');
+  await expect(page.locator('.user-select option')).toHaveCount(0);
   await expect.poll(() => readConfig(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
 
   for (const file of invalidFiles) {

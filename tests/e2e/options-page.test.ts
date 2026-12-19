@@ -13,6 +13,20 @@ test.beforeEach(async ({ context }) => {
   });
 });
 
+test('別画面からの変更と削除を設定画面に反映する', async ({ context, extensionId, page }) => {
+  const worker = await getServiceWorker(context);
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await expect(page.locator('.tag-select')).toBeVisible();
+  await worker.evaluate(() => chrome.storage.local.set({
+    blockTags: ['external'], blockUsers: [{ userId: '101', userName: 'External' }],
+  }));
+  await expect(page.locator('.tag-select option')).toHaveText('external');
+  await expect(page.locator('.user-select option')).toHaveText('External');
+  await worker.evaluate(() => chrome.storage.local.remove(['blockTags', 'blockUsers']));
+  await expect(page.locator('.tag-select option')).toHaveCount(0);
+  await expect(page.locator('.user-select option')).toHaveCount(0);
+});
+
 test('タグを追加し、重複登録を拒否する', async ({ context, extensionId }) => {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);

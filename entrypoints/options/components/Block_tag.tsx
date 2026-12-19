@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import Modal from './myModal';
 import styles from './Block_tag.module.css';
 import { useChromeStorage } from '../hooks/use_chrome_storage';
+import { isBlockTags } from '../../utils/validation';
 import {
   blockTagsStr,
   addDescriptionStr,
@@ -23,9 +24,7 @@ export const BlockTag = () => {
   };
 
   const [inputValue, setInputValue] = useState('');
-  const { value: blockTags, setValue: setBlockTags } = useChromeStorage<
-    string[]
-  >('blockTags', []);
+  const { value: blockTags, setValue: setBlockTags } = useChromeStorage('blockTags', isBlockTags);
 
   const [isHidden, setIsHidden] = useState(true);
 
@@ -57,8 +56,7 @@ export const BlockTag = () => {
 
     // 2つの配列の差分を抽出
     const diffTags = allTags.filter((tag) => !selectedTags.includes(tag));
-    setBlockTags(diffTags);
-    select.selectedIndex = -1;
+    setBlockTags(diffTags).then(() => { select.selectedIndex = -1; }).catch(console.error);
   };
 
   return (
@@ -88,9 +86,7 @@ export const BlockTag = () => {
                 // すでに登録されている場合は追加しない
                 if (blockTags.includes(inputValue)) return;
 
-                setBlockTags([...blockTags, inputValue]);
-                setInputValue('');
-                closeModal();
+                setBlockTags([...blockTags, inputValue]).then(closeModal).catch(console.error);
               }}
             >
               <div>{addDescriptionStr}</div>
