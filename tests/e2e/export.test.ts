@@ -17,8 +17,11 @@ for (const mode of ['save', 'cancel', 'write-error']) {
       const state = document.body.dataset;
       HTMLAnchorElement.prototype.click = () => { state.download = 'unexpected'; };
       Object.defineProperty(window, 'showSaveFilePicker', {
-        value: ({ suggestedName }: SaveFilePickerOptions) => {
+        value: async ({ suggestedName }: SaveFilePickerOptions) => {
           state.filename = suggestedName;
+          await new Promise<void>((resolve) => {
+            window.addEventListener('finish-picker', () => resolve(), { once: true });
+          });
           if (mode === 'cancel') throw new DOMException('Canceled', 'AbortError');
           return {
             createWritable: () => ({
@@ -32,9 +35,16 @@ for (const mode of ['save', 'cancel', 'write-error']) {
         },
       });
     }, mode);
-    await page.locator('.export-button').click();
+    const button = page.locator('.export-button');
+    const label = await button.innerText();
+    await button.click();
     const body = page.locator('body');
     await expect(body).toHaveAttribute('data-filename', 'block_list.json');
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveText('loading...');
+    await page.evaluate(() => window.dispatchEvent(new Event('finish-picker')));
+    await expect(button).toBeEnabled();
+    await expect(button).toHaveText(label);
     if (mode !== 'cancel') {
       await expect(body).toHaveAttribute('data-content', JSON.stringify(config));
     }

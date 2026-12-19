@@ -1,85 +1,59 @@
+import { useState } from 'react';
 import { ChromeStorage } from '@/entrypoints/utils/chrome_storage';
 import { isConfig } from '@/entrypoints/utils/validation';
-import React from 'react';
 import { importStr } from '../locales/locales';
 
-const importConfig = async (text: string) => {
-  const config: unknown = JSON.parse(text);
-  if (!isConfig(config)) {
-    alert('error');
-    return false;
-  }
-  await ChromeStorage.setConfig({
-    blockUsers: config.blockUsers,
-    blockTags: config.blockTags,
-  });
-  return true;
-};
-
-const ExportBotton = () => {
-  const [active, setActive] = React.useState(true);
-
-  const onClick = async () => {
-    setActive(false);
-
+async function selectConfigFile(): Promise<File | undefined> {
+  if (typeof window.showOpenFilePicker === 'function') {
     try {
-      const handle = (
-        await window.showOpenFilePicker({
-          types: [
-            {
-              description: 'Json file',
-              accept: { 'application/json': ['.json'] },
-            },
-          ],
-        })
-      )[0];
-      const file = await handle.getFile();
-      const text = await file.text();
-      if (!(await importConfig(text))) {
-        setActive(true);
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      return handle.getFile();
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      if (!(error instanceof TypeError)) throw error;
+    }
+  }
+
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.addEventListener('cancel', () => resolve(undefined));
+    input.addEventListener('change', () => resolve(input.files?.[0]));
+    input.click();
+  });
+}
+
+export default function ImportButton() {
+  const [loading, setLoading] = useState(false);
+
+  const importConfig = async () => {
+    setLoading(true);
+    try {
+      const file = await selectConfigFile();
+      if (!file) return;
+      const config: unknown = JSON.parse(await file.text());
+      if (!isConfig(config)) {
+        alert('error');
         return;
       }
-      setActive(true);
+      await ChromeStorage.setConfig({
+        blockUsers: config.blockUsers,
+        blockTags: config.blockTags,
+      });
     } catch (error) {
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          setActive(true);
-          // alert('error');
-          return;
-        }
-        if (error.name === 'SyntaxError') {
-          setActive(true);
-          alert('error');
-          return;
-        }
-      }
-
-      const inputFileElement = document.createElement('input');
-      inputFileElement.type = 'file';
-      inputFileElement.multiple = false;
-      inputFileElement.accept = '.json';
-      inputFileElement.click();
-
-      inputFileElement.addEventListener('cancel', () => {
-        setActive(true);
-      });
-      inputFileElement.addEventListener('change', () => {
-        setActive(true);
-        const file = inputFileElement.files?.[0];
-        if (!file) return;
-        file.text().then(importConfig).catch((error: unknown) => {
-          if (error instanceof SyntaxError) alert('error');
-          else console.error(error);
-        });
-      });
+      if (!(error instanceof SyntaxError)) console.error(error);
+      alert('error');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <button className='import-button' onClick={() => { onClick().catch(console.error); }} disabled={!active}>
-      {active ? importStr : 'loading...'}
+    <button className='import-button' onClick={() => void importConfig()} disabled={loading}>
+      {loading ? 'loading...' : importStr}
     </button>
   );
-};
-
-export default ExportBotton;
+}

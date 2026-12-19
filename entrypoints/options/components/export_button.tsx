@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ChromeStorage } from '../../utils/chrome_storage';
 import { exportStr } from '../locales/locales';
 
@@ -31,11 +32,23 @@ async function exportConfig() {
 }
 
 export default function ExportButton() {
-  const onClick = () => {
-    exportConfig().catch((error: unknown) => {
+  const [loading, setLoading] = useState(false);
+
+  const onClick = async () => {
+    setLoading(true);
+    try {
+      await exportConfig();
+    } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return;
       console.error(error);
-    });
+    } finally {
+      setLoading(false);
+    }
   };
-  return <button className='export-button' onClick={onClick}>{exportStr}</button>;
+
+  return (
+    <button className='export-button' onClick={() => void onClick()} disabled={loading}>
+      {loading ? 'loading...' : exportStr}
+    </button>
+  );
 }

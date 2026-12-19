@@ -103,6 +103,37 @@ test('file picker rejects malformed config without replacing settings', async ({
   }
 });
 
+test('canceling either picker preserves settings and enables retry', async ({ context, page, extensionId }) => {
+  await configureStorage(context, existingConfig);
+  await openOptions(page, extensionId);
+  const button = page.locator('.import-button');
+  const alerts: string[] = [];
+  page.on('dialog', async dialog => {
+    alerts.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('Canceled', 'AbortError')),
+    });
+  });
+  await button.click();
+  await expect(button).toBeEnabled();
+
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', { value: undefined });
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await button.click();
+  const picker = await chooser;
+  await expect(button).toBeDisabled();
+  await picker.element().dispatchEvent('cancel');
+  await expect(button).toBeEnabled();
+  expect(alerts).toEqual([]);
+  expect(await readConfig(context)).toEqual(existingConfig);
+});
+
 test('fallback picker accepts valid and rejects malformed config', async ({
   context,
   extensionId,
