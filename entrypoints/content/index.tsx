@@ -2,7 +2,7 @@ import { ChromeStorage } from '../utils/chrome_storage';
 import { isBlockUsers, isBlockTags } from '../utils/validation';
 import collectArrays from './utils/collect_arrays';
 import filterData from './utils/filter_json';
-import { getCardContainer, HideWorks } from './utils/hide_works';
+import { forEachMatch, getCardContainer, HideWorks } from './utils/hide_works';
 import {
   FILTER_REQUEST, FILTER_RESPONSE, isRecord, isRequestId, isWorkTags,
   parseFilterJson, type WorkTags,
@@ -37,7 +37,7 @@ export default defineContentScript({
     sessionStorage.removeItem('pf-work-tags');
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local') return;
+      if (area !== 'local' || (!changes.blockTags && !changes.blockUsers)) return;
       if (changes.blockTags) {
         const tags = changes.blockTags.newValue;
         blockTags = new Set(isBlockTags(tags) ? tags : []);
@@ -68,10 +68,11 @@ export default defineContentScript({
       }
     };
 
-    const appendTagContainer = (link: HTMLElement, tags: string[]) => {
+    const appendTagContainer = (link: Element, tags: string[]) => {
       const card = getCardContainer(link);
-      if (!card || card.querySelector('.pf-tag-container')) return;
-      card.append(createTagContainer(tags));
+      if (!card) return;
+      if (!card.querySelector('.pf-tag-container')) card.append(createTagContainer(tags));
+      if (tags.some(tag => blockTags.has(tag))) card.style.display = 'none';
     };
 
     const setTagContainer = (worksData: WorkTags[]) => {
@@ -98,7 +99,6 @@ export default defineContentScript({
         const filtered = filterData(data, blockUserIds, blockTags);
         window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: JSON.stringify(filtered) }, location.origin);
         setTagContainer(works);
-        hideBlockedWorks();
       } catch {
         window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: null }, location.origin);
       }
@@ -115,15 +115,14 @@ export default defineContentScript({
     (document.querySelector('head') ?? document.documentElement).append(script);
 
     // --- Hide blocked works (in-memory リストを使用) ---
-    const hideBlockedWorks = () => {
-      blockUserIds.forEach(id => HideWorks.user(id));
-      blockTags.forEach(tag => HideWorks.tag(tag));
+    const hideBlockedWorks = (root: Document | Element = document) => {
+      HideWorks.inRoot(root, blockUserIds, blockTags);
     };
 
     // --- User element processing ---
     // data-gtm-value が React hydration 後に付与される場合があるため、
     // 設定できなかった場合は 1 秒後に 1 度だけ再試行する
-    const trySetUserId = (element: HTMLElement): boolean => {
+    const trySetUserId = (element: Element): boolean => {
       const card = getCardContainer(element);
       if (!card || card.hasAttribute('data-pf-user-id')) return true;
 
@@ -140,9 +139,15 @@ export default defineContentScript({
       return false;
     };
 
-    const processUserElement = (element: HTMLElement) => {
-      if (!trySetUserId(element)) {
-        setTimeout(() => trySetUserId(element), 1000);
+    const pendingRetries = new WeakSet<Element>();
+    const processUserElement = (element: Element) => {
+      if (!element.querySelector('[href*="/users/"]')) return;
+      if (!trySetUserId(element) && !pendingRetries.has(element)) {
+        pendingRetries.add(element);
+        setTimeout(() => {
+          pendingRetries.delete(element);
+          trySetUserId(element);
+        }, 1000);
       }
 
       if (element.closest('.pf-wrapper')) return;
@@ -161,83 +166,62 @@ export default defineContentScript({
       }
     };
 
-    const processNovelTags = (root: ParentNode = document) => {
-      root
-        .querySelectorAll('.gtm-novel-searchpage-result-tag')
-        .forEach((element) => {
-          const tag = element.getAttribute('data-gtm-label');
-          if (!tag) return;
-          if (element.closest('span')?.querySelector('.pf-tag-ng-button'))
-            return;
-          element.closest('span')?.append(createTagBlockButton(tag));
-        });
-    };
-
-    const applyTagContainerFromCache = (root: ParentNode = document) => {
-      root
-        .querySelectorAll<HTMLElement>('a[data-gtm-value][href*="/artworks/"]')
-        .forEach((link) => {
-          const workId = link.getAttribute('data-gtm-value');
-          if (!workId) return;
-
-          const tags = workTagsCache.get(workId);
-          if (tags?.length) appendTagContainer(link, tags);
-        });
-    };
-
-    // outerHTML.includes() の代わりに querySelector を使用
-    const findUserElements = (root: Element): HTMLElement[] =>
-      Array.from(
-        root.querySelectorAll<HTMLElement>('[aria-haspopup]'),
-      ).filter((el) => el.querySelector('[href*="/users/"]'));
-
-    const processAll = () => {
-      if (!isTargetPage()) return;
-      const root = document.querySelector('body') ?? document.documentElement;
-      const elements = findUserElements(root);
-      elements.forEach(processUserElement);
-      processNovelTags();
-      applyTagContainerFromCache();
-      hideBlockedWorks();
+    const processRoot = (root: Document | Element) => {
+      forEachMatch(root, '[aria-haspopup]', processUserElement);
+      // ユーザーリンクだけが既存の要素に追加される場合もある。
+      if (root instanceof Element) {
+        const parent = root.parentElement?.closest('[aria-haspopup], .pf-wrapper');
+        if (parent && (root.matches('[href*="/users/"]') || root.querySelector('[href*="/users/"]'))) {
+          processUserElement(parent);
+        }
+      }
+      forEachMatch(root, '.gtm-novel-searchpage-result-tag', (element) => {
+        const tag = element.getAttribute('data-gtm-label');
+        const span = element.closest('span');
+        if (!tag || !span) return;
+        if (!span.querySelector('.pf-tag-ng-button')) span.append(createTagBlockButton(tag));
+        if (blockTags.has(tag)) {
+          const card = getCardContainer(span);
+          if (card) card.style.display = 'none';
+        }
+      });
+      forEachMatch(root, 'a[data-gtm-value][href*="/artworks/"]', (link) => {
+        const workId = link.getAttribute('data-gtm-value');
+        const tags = workId && workTagsCache.get(workId);
+        if (tags) appendTagContainer(link, tags);
+      });
+      hideBlockedWorks(root);
     };
 
     // 初回処理
     await settingsReady;
-    processAll();
+    let onTargetPage = isTargetPage();
+    if (onTargetPage) processRoot(document);
 
     // --- MutationObserver (setInterval の代替) ---
     const observer = new MutationObserver((mutations) => {
-      if (!isTargetPage()) return;
-
-      const newUserElements: HTMLElement[] = [];
-      const addedElements: HTMLElement[] = [];
-
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType !== Node.ELEMENT_NODE) continue;
-          const el = node as HTMLElement;
-          addedElements.push(el);
-
-          if (
-            el.matches('[aria-haspopup]') &&
-            el.querySelector('[href*="/users/"]')
-          ) {
-            newUserElements.push(el);
-          }
-          findUserElements(el).forEach((child) => newUserElements.push(child));
-        }
+      if (!isTargetPage()) {
+        onTargetPage = false;
+        return;
       }
 
-      if (addedElements.length === 0) return;
-
-      newUserElements.forEach(processUserElement);
-
-      addedElements.forEach((el) => {
-        processNovelTags(el);
-        applyTagContainerFromCache(el);
-      });
-
-      hideBlockedWorks();
+      const added = new Set<Element>();
+      for (const mutation of mutations) {
+        for (const node of mutation.addedNodes) {
+          if (node instanceof Element && node.isConnected) added.add(node);
+        }
+      }
+      if (!added.size) return;
+      if (!onTargetPage) {
+        onTargetPage = true;
+        processRoot(document);
+        return;
+      }
+      for (const root of added) {
+        let parent = root.parentElement;
+        while (parent && !added.has(parent)) parent = parent.parentElement;
+        if (!parent) processRoot(root);
+      }
     });
 
     observer.observe(document.querySelector('body') ?? document.documentElement, {
