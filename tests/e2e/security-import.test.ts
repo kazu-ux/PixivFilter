@@ -58,7 +58,7 @@ async function selectFallbackFile(page: Page, text: string) {
   });
 }
 
-test('file picker accepts valid current and legacy-shaped exports', async ({
+test('ファイルピッカーは現在形式と旧形式の有効なエクスポートを受け入れる', async ({
   context,
   extensionId,
 }) => {
@@ -88,7 +88,7 @@ test('file picker accepts valid current and legacy-shaped exports', async ({
   }
 });
 
-test('file picker rejects malformed config without replacing settings', async ({
+test('ファイルピッカーは不正な設定を拒否し、既存設定を上書きしない', async ({
   context,
   extensionId,
 }) => {
@@ -105,7 +105,7 @@ test('file picker rejects malformed config without replacing settings', async ({
   }
 });
 
-test('canceling either picker preserves settings and enables retry', async ({ context, page, extensionId }) => {
+test('どちらのピッカーをキャンセルしても設定を保持し、再試行できる', async ({ context, page, extensionId }) => {
   await configureStorage(context, existingConfig);
   await openOptions(page, extensionId);
   const button = page.locator('.import-button');
@@ -136,7 +136,7 @@ test('canceling either picker preserves settings and enables retry', async ({ co
   expect(await readConfig(context)).toEqual(existingConfig);
 });
 
-test('fallback picker accepts valid and rejects malformed config', async ({
+test('フォールバックのピッカーは有効な設定を受け入れ、不正な設定を拒否する', async ({
   context,
   extensionId,
 }) => {

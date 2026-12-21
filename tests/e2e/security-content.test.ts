@@ -49,7 +49,7 @@ const startExceptionCapture = async (page: Page) => {
   return { client, exceptions };
 };
 
-test('filters actual fetch responses for blocked users and tags in nested arrays', async ({ context }) => {
+test('実際のfetch応答で、ネストされた配列内のブロック対象ユーザーとタグを除外する', async ({ context }) => {
   await setStorage(context, {
     blockUsers: [{ userId: USER_ID, userName: 'Synthetic User' }],
     blockTags: [SPECIAL_TAG],
@@ -80,7 +80,58 @@ test('filters actual fetch responses for blocked users and tags in nested arrays
   expect(result.nested.data.map((item: { id: string }) => item.id)).toEqual(['nested-safe']);
 });
 
-test('uses escaped selectors for special user IDs, artwork IDs, and tags', async ({ context }) => {
+test('同一オリジンの対象パスのみfetchの絞り込みを依頼する', async ({ context }) => {
+  await setStorage(context, {
+    blockUsers: [{ userId: USER_ID, userName: 'Synthetic User' }],
+    blockTags: [],
+  });
+  const page = await openSyntheticPage(context);
+  const safe = { id: 'safe', userId: 'safe-user' };
+  const body = JSON.stringify({ illust: [{ id: 'blocked', userId: USER_ID }, safe] }, null, 2);
+  const target = '/ajax/search/artworks/test';
+  const paths = { unrelated: '/ajax/user/123', crossOrigin: `https://example.test${target}`, target };
+  for (const path of Object.values(paths)) {
+    await page.route(new URL(path, TEST_URL).href, (route) => route.fulfill({
+      contentType: 'application/json',
+      headers: { 'Access-Control-Allow-Origin': new URL(TEST_URL).origin },
+      body,
+    }));
+  }
+
+  const { unrelated, crossOrigin, matching } = await page.evaluate(async (urls) => {
+    const originalPost = window.postMessage;
+    let requests = 0;
+    window.postMessage = new Proxy(originalPost, {
+      apply(post, receiver, args) {
+        const message: unknown = args[0];
+        if (typeof message === 'object' && message !== null && 'type' in message &&
+            message.type === 'pixiv-filter:request:v1') requests++;
+        return Reflect.apply(post, receiver, args);
+      },
+    });
+    const fetchResult = async (url: string) => {
+      requests = 0;
+      const response = await window.fetch(url);
+      return { body: await response.text(), requests };
+    };
+    try {
+      return {
+        unrelated: await fetchResult(urls.unrelated),
+        crossOrigin: await fetchResult(urls.crossOrigin),
+        matching: await fetchResult(urls.target),
+      };
+    } finally {
+      window.postMessage = originalPost;
+    }
+  }, paths);
+
+  expect(unrelated).toEqual({ body, requests: 0 });
+  expect(crossOrigin).toEqual({ body, requests: 0 });
+  expect(matching.requests).toBe(1);
+  expect(JSON.parse(matching.body)).toEqual({ illust: [safe] });
+});
+
+test('特殊な文字を含むユーザーID・作品ID・タグにエスケープしたセレクターを使う', async ({ context }) => {
   await setStorage(context, {
     blockUsers: [{ userId: USER_ID, userName: 'Synthetic User' }],
     blockTags: [SPECIAL_TAG],
@@ -116,7 +167,7 @@ test('uses escaped selectors for special user IDs, artwork IDs, and tags', async
   expect(await page.locator('#safe-card').getAttribute('data-pf-user-id')).toBeNull();
 });
 
-test('rescans existing cards on block-list changes but not on ordinary additions', async ({ context }) => {
+test('ブロックリスト変更時は既存カードを再判定し、通常の追加時は再判定しない', async ({ context }) => {
   await setStorage(context, { blockUsers: [], blockTags: [] });
   const page = await openSyntheticPage(context);
   await page.evaluate(() => {
@@ -146,7 +197,7 @@ test('rescans existing cards on block-list changes but not on ordinary additions
   await expect(page.locator('#safe')).toHaveCSS('display', 'grid');
 });
 
-test('handles late novel tags, delayed IDs and links inside existing wrappers', async ({ context }) => {
+test('後から付与される小説タグ・遅延するID・既存ラッパー内のリンクに対応する', async ({ context }) => {
   await setStorage(context, { blockUsers: [{ userId: '42', userName: 'Test' }], blockTags: ['blocked'] });
   const page = await openSyntheticPage(context);
   await page.evaluate(() => {
@@ -173,7 +224,7 @@ test('handles late novel tags, delayed IDs and links inside existing wrappers', 
   await expect(page.locator('.pf-tag-ng-button')).toHaveCount(1);
 });
 
-test('applies API tags before or after artwork links and on SPA return', async ({ context }) => {
+test('作品リンクの前後どちらに届いたAPIタグも、SPA復帰時も適用する', async ({ context }) => {
   await setStorage(context, { blockUsers: [], blockTags: ['blocked'] });
   const page = await openSyntheticPage(context);
   await page.route('**/ajax/search/artworks/**', route => route.fulfill({
@@ -209,7 +260,7 @@ test('applies API tags before or after artwork links and on SPA return', async (
   await expect(page.locator('.pf-tag-container')).toHaveCount(1);
 });
 
-test('removes legacy session keys without restoring them on storage changes', async ({ context }) => {
+test('旧sessionStorageキーを削除し、ストレージ変更時も復元しない', async ({ context }) => {
   await setStorage(context, { blockUsers: [], blockTags: [] });
   const page = await openSyntheticPage(context);
   await page.evaluate(() => {
@@ -237,7 +288,7 @@ test('removes legacy session keys without restoring them on storage changes', as
   ])).toEqual([null, null]);
 });
 
-test('block buttons hide exact tag and user matches without selecting unrelated cards', async ({ context }) => {
+test('ブロックボタンは完全一致するタグとユーザーのみ非表示にし、無関係なカードを選択しない', async ({ context }) => {
   await setStorage(context, { blockUsers: [], blockTags: [] });
   const page = await openSyntheticPage(context);
   const tags = ['quote"tag', 'slash\\tag', 'x"], [data-tag-name="safe'];
@@ -284,7 +335,7 @@ test('block buttons hide exact tag and user matches without selecting unrelated 
   });
 });
 
-test('ignores malformed bridge messages without exceptions or state changes, then handles valid requests', async ({ context }) => {
+test('不正なブリッジメッセージを例外や状態変更なしに無視し、有効なリクエストを処理する', async ({ context }) => {
   await setStorage(context, {
     blockUsers: [{ userId: 'blocked-user', userName: 'Synthetic User' }],
     blockTags: ['blocked-tag'],
@@ -336,7 +387,7 @@ test('ignores malformed bridge messages without exceptions or state changes, the
   await client.detach();
 });
 
-test('fails open on bridge timeout and ignores wrong-correlation responses', async ({ context }) => {
+test('ブリッジのタイムアウト時は元の応答を返し、リクエストIDが一致しない応答を無視する', async ({ context }) => {
   const page = await openSyntheticPage(context);
   await expect.poll(() => page.evaluate(() => typeof window.fetch)).toBe('function');
   await page.route('**/ajax/search/artworks/**', (route) => route.fulfill({

@@ -11,8 +11,14 @@ test.beforeEach(async ({ page, extensionId }) => {
   await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
 });
 
-for (const mode of ['save', 'cancel', 'write-error']) {
-  test(`save picker: ${mode}`, async ({ page }) => {
+const modes = [
+  { mode: 'save', label: '保存' },
+  { mode: 'cancel', label: 'キャンセル' },
+  { mode: 'write-error', label: '書き込みエラー' },
+];
+
+for (const { mode, label } of modes) {
+  test(`保存ダイアログ: ${label}`, async ({ page }) => {
     await page.evaluate((mode) => {
       const state = document.body.dataset;
       HTMLAnchorElement.prototype.click = () => { state.download = 'unexpected'; };
@@ -54,7 +60,7 @@ for (const mode of ['save', 'cancel', 'write-error']) {
   });
 }
 
-test('unsupported picker: downloaded backup restores both lists', async ({ page }) => {
+test('ピッカー非対応: ダウンロードしたバックアップから両方のリストを復元する', async ({ page }) => {
   await page.evaluate(() => {
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
     Object.defineProperty(window, 'showOpenFilePicker', { value: undefined });

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import filterData from '../../entrypoints/content/utils/filter_json';
 import { isWorkTags, parseFilterJson } from '../../entrypoints/content/utils/filter_bridge';
 
-test('filters nested response arrays without losing nulls, metadata or ads', () => {
+test('ネストされた応答配列を、null・メタデータ・広告を保持したまま絞り込む', () => {
   const data = {
     before: null,
     body: {
@@ -28,7 +28,7 @@ test('filters nested response arrays without losing nulls, metadata or ads', () 
   });
 });
 
-test('bounds page JSON and validates every tag used to generate UI', () => {
+test('ページのJSONを制限し、UI生成に使うすべてのタグを検証する', () => {
   for (const value of [null, {}, [], [null], { id: '1', tags: [null] }, { id: 1, tags: [] }]) {
     expect(isWorkTags(value)).toBe(false);
   }
