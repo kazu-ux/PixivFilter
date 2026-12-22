@@ -15,6 +15,11 @@ export const readStorage = async (context: BrowserContext) => {
   return worker.evaluate(() => chrome.storage.local.get(['blockUsers', 'blockTags']));
 };
 
+export const removeStorage = async (context: BrowserContext, keys: string | string[]) => {
+  const worker = await getServiceWorker(context);
+  await worker.evaluate((storageKeys) => chrome.storage.local.remove(storageKeys), keys);
+};
+
 export const openSyntheticPage = async (context: BrowserContext): Promise<Page> => {
   const page = await context.newPage();
   await page.route('**/*', async (route) => {

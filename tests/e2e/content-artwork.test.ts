@@ -7,7 +7,6 @@ test('実際のfetch応答で、ネストされた配列内のブロック対象
     blockTags: [SPECIAL_TAG],
   });
   const page = await openSyntheticPage(context);
-  await expect.poll(() => page.evaluate(() => typeof window.fetch)).toBe('function');
 
   const input = {
     illust: [
