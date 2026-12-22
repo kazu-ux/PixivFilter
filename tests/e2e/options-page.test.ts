@@ -28,14 +28,20 @@ test.beforeEach(async ({ context }) => {
 test('別画面からの変更と削除を設定画面に反映する', async ({ context, extensionId, page }) => {
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await expect(page.locator('.tag-select')).toBeVisible();
+  await expect(page.locator('.tag-remove-button')).toHaveCSS('opacity', '0.5');
+  await expect(page.locator('.user-remove-button')).toHaveCSS('opacity', '0.5');
   await setStorage(context, {
     blockTags: ['external'], blockUsers: [{ userId: '101', userName: 'External' }],
   });
   await expect(page.locator('.tag-select option')).toHaveText('external');
   await expect(page.locator('.user-select option')).toHaveText('External');
+  await expect(page.locator('.tag-remove-button')).toHaveCSS('opacity', '0.5');
+  await expect(page.locator('.user-remove-button')).toHaveCSS('opacity', '0.5');
   await removeStorage(context, ['blockTags', 'blockUsers']);
   await expect(page.locator('.tag-select option')).toHaveCount(0);
   await expect(page.locator('.user-select option')).toHaveCount(0);
+  await expect(page.locator('.tag-remove-button')).toHaveCSS('opacity', '0.5');
+  await expect(page.locator('.user-remove-button')).toHaveCSS('opacity', '0.5');
 });
 
 test('入力中の重複表示が別画面での登録・削除に追従する', async ({ context, extensionId, page }) => {
@@ -102,12 +108,22 @@ test('選択したタグだけを削除する', async ({ context, extensionId })
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   const tagSelect = page.locator('select.tag-select');
+  const tagRemoveButton = page.locator('.tag-remove-button');
   await expect(tagSelect.locator('option')).toHaveCount(3);
+  await expect(tagRemoveButton).toHaveCSS('opacity', '0.5');
+  await expect(page.locator('.user-remove-button')).toHaveCSS('opacity', '0.5');
   await tagSelect.selectOption(['landscape', 'illustration']);
-  await page.locator('.tag-remove-button').click();
+  await expect(tagRemoveButton).toHaveCSS('opacity', '1');
+  await expect(page.locator('.user-remove-button')).toHaveCSS('opacity', '0.5');
+  await tagSelect.selectOption([]);
+  await expect(tagRemoveButton).toHaveCSS('opacity', '0.5');
+  await tagSelect.selectOption(['landscape', 'illustration']);
+  await expect(tagRemoveButton).toHaveCSS('opacity', '1');
+  await tagRemoveButton.click();
 
   await expect(tagSelect.locator('option')).toHaveCount(1);
   await expect(tagSelect.locator('option')).toHaveText('portrait');
+  await expect(tagRemoveButton).toHaveCSS('opacity', '0.5');
   await expect(page.locator('.tags-count')).toHaveText('(1)');
   await expect
     .poll(async () => (await readStorage(context)).blockTags)
@@ -239,12 +255,22 @@ test('選択したユーザーだけを削除する', async ({ context, extensio
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   const userSelect = page.locator('select.user-select');
+  const userRemoveButton = page.locator('.user-remove-button');
   await expect(userSelect.locator('option')).toHaveCount(3);
+  await expect(userRemoveButton).toHaveCSS('opacity', '0.5');
+  await expect(page.locator('.tag-remove-button')).toHaveCSS('opacity', '0.5');
   await userSelect.selectOption(['101', '303']);
-  await page.locator('.user-remove-button').click();
+  await expect(userRemoveButton).toHaveCSS('opacity', '1');
+  await expect(page.locator('.tag-remove-button')).toHaveCSS('opacity', '0.5');
+  await userSelect.selectOption([]);
+  await expect(userRemoveButton).toHaveCSS('opacity', '0.5');
+  await userSelect.selectOption(['101', '303']);
+  await expect(userRemoveButton).toHaveCSS('opacity', '1');
+  await userRemoveButton.click();
 
   await expect(userSelect.locator('option')).toHaveCount(1);
   await expect(userSelect.locator('option')).toHaveText('Artist Two');
+  await expect(userRemoveButton).toHaveCSS('opacity', '0.5');
   await expect(page.locator('.users-count')).toHaveText('(1)');
   await expect
     .poll(async () => (await readStorage(context)).blockUsers)
