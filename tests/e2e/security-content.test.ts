@@ -230,7 +230,6 @@ test('不正なブリッジメッセージを例外や状態変更なしに無�
 
 test('ブリッジのタイムアウト時は元の応答を返し、リクエストIDが一致しない応答を無視する', async ({ context }) => {
   const page = await openSyntheticPage(context);
-  await expect.poll(() => page.evaluate(() => typeof window.fetch)).toBe('function');
   await page.route('**/ajax/search/artworks/**', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',

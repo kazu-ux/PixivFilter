@@ -1,5 +1,6 @@
-import { expect, getServiceWorker, test } from './fixtures/extension';
-import type { BrowserContext, Page } from '@playwright/test';
+import { expect, test } from './fixtures/extension';
+import type { Page } from '@playwright/test';
+import { readStorage, setStorage } from './fixtures/synthetic-page';
 
 const existingConfig = {
   blockUsers: [{ userName: 'Existing User', userId: '101' }],
@@ -10,17 +11,6 @@ const openOptions = async (page: Page, extensionId: string) => {
   await page.goto(`chrome-extension://${extensionId}/options.html`);
   await page.locator('.import-button').waitFor();
 };
-
-const configureStorage = async (context: BrowserContext, config: object) => {
-  const worker = await getServiceWorker(context);
-  await worker.evaluate((value) => chrome.storage.local.set(value), config);
-  return worker;
-};
-
-const readConfig = (context: BrowserContext) =>
-  getServiceWorker(context).then((worker) =>
-    worker.evaluate(() => chrome.storage.local.get(['blockUsers', 'blockTags']))
-  );
 
 const invalidFiles = [
   { name: 'blockUsers object', text: JSON.stringify({ blockUsers: {}, blockTags: ['valid-tag'] }) },
@@ -62,7 +52,7 @@ test('ファイルピッカーは現在形式と旧形式の有効なエクス�
   context,
   extensionId,
 }) => {
-  await configureStorage(context, existingConfig);
+  await setStorage(context, existingConfig);
   const page = await context.newPage();
   await openOptions(page, extensionId);
 
@@ -81,7 +71,7 @@ test('ファイルピッカーは現在形式と旧形式の有効なエクス�
     await expect(page.locator('.user-select option')).toHaveText(config.blockUsers.map(user => user.userName));
     await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
     expect(navigations).toEqual([]);
-    await expect.poll(() => readConfig(context)).toEqual({
+    await expect.poll(() => readStorage(context)).toEqual({
       blockUsers: config.blockUsers,
       blockTags: config.blockTags,
     });
@@ -93,7 +83,7 @@ test('ファイルピッカーは不正な設定を拒否し、既存設定を�
   extensionId,
 }) => {
   const page = await context.newPage();
-  await configureStorage(context, existingConfig);
+  await setStorage(context, existingConfig);
   await openOptions(page, extensionId);
 
   for (const file of invalidFiles) {
@@ -101,12 +91,12 @@ test('ファイルピッカーは不正な設定を拒否し、既存設定を�
     const alert = waitForInvalidAlert(page);
     await page.locator('.import-button').click();
     await alert;
-    await expect.poll(() => readConfig(context)).toEqual(existingConfig);
+    await expect.poll(() => readStorage(context)).toEqual(existingConfig);
   }
 });
 
 test('どちらのピッカーをキャンセルしても設定を保持し、再試行できる', async ({ context, page, extensionId }) => {
-  await configureStorage(context, existingConfig);
+  await setStorage(context, existingConfig);
   await openOptions(page, extensionId);
   const button = page.locator('.import-button');
   const alerts: string[] = [];
@@ -133,7 +123,7 @@ test('どちらのピッカーをキャンセルしても設定を保持し、�
   await picker.element().dispatchEvent('cancel');
   await expect(button).toBeEnabled();
   expect(alerts).toEqual([]);
-  expect(await readConfig(context)).toEqual(existingConfig);
+  expect(await readStorage(context)).toEqual(existingConfig);
 });
 
 test('フォールバックのピッカーは有効な設定を受け入れ、不正な設定を拒否する', async ({
@@ -141,7 +131,7 @@ test('フォールバックのピッカーは有効な設定を受け入れ、�
   extensionId,
 }) => {
   const page = await context.newPage();
-  const worker = await configureStorage(context, existingConfig);
+  await setStorage(context, existingConfig);
   await openOptions(page, extensionId);
 
   await page.evaluate(() => {
@@ -155,13 +145,13 @@ test('フォールバックのピッカーは有効な設定を受け入れ、�
   await selectFallbackFile(page, JSON.stringify({ blockUsers: [], blockTags: ['imported'] }));
   await expect(page.locator('.tag-select option')).toHaveText('imported');
   await expect(page.locator('.user-select option')).toHaveCount(0);
-  await expect.poll(() => readConfig(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
+  await expect.poll(() => readStorage(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
 
   for (const file of invalidFiles) {
-    await worker.evaluate((value) => chrome.storage.local.set(value), existingConfig);
+    await setStorage(context, existingConfig);
     const alert = waitForInvalidAlert(page);
     await selectFallbackFile(page, file.text);
     await alert;
-    await expect.poll(() => readConfig(context)).toEqual(existingConfig);
+    await expect.poll(() => readStorage(context)).toEqual(existingConfig);
   }
 });

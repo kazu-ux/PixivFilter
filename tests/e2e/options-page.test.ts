@@ -161,17 +161,23 @@ test('送信時にも重複ユーザーIDを登録しない', async ({
     route.fulfill(createUserResponse('Duplicate Artist'))
   );
   await page.goto(`chrome-extension://${extensionId}/options.html`);
-  const { addButton } = await readMessages(page);
+  const { addButton, uniqueError } = await readMessages(page);
 
   const userSelect = page.locator('select.user-select');
   await expect(userSelect.locator('option')).toHaveCount(1);
   await userAddButton(page, addButton).click();
+  const submit = page.locator('.modal_overlay form button[type="submit"]');
+  const duplicateWarning = page.locator('.modal_overlay').getByText(uniqueError, { exact: true });
   await page.locator('.modal_overlay input[name="q"]').fill('12345');
+  await expect(duplicateWarning).toBeVisible();
+  await expect(submit).toBeDisabled();
   await page.locator('.modal_overlay form').evaluate((form: HTMLFormElement) => {
     form.requestSubmit();
   });
 
-  await expect(page.locator('.user-hidden')).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await expect(submit).toHaveText(addButton);
+  await expect(duplicateWarning).toBeVisible();
   await expect(userSelect.locator('option')).toHaveCount(1);
   await expect
     .poll(async () => (await readStorage(context)).blockUsers)
