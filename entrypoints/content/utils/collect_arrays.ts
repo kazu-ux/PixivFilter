@@ -12,7 +12,7 @@ function collectArrays(obj: unknown): unknown[] {
       const value = (obj as Record<string, unknown>)[key];
 
       if (Array.isArray(value)) {
-        result.push(...value);
+        for (const item of value) result.push(item);
       } else if (typeof value === 'object' && value !== null) {
         result.push(...collectArrays(value));
       }

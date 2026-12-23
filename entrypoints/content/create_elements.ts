@@ -1,6 +1,6 @@
 import { ChromeStorage } from '../utils/chrome_storage';
 
-import { HideWorks } from './utils/hide_works';
+import { getCardContainer, HideWorks } from './utils/hide_works';
 
 export const createUserBlockButton = () => {
   const addButtonElement = document.createElement('span');
@@ -21,7 +21,7 @@ export const createUserBlockButton = () => {
     if (!userName || !userId) return;
 
     await ChromeStorage.setBlockUser({ userId, userName });
-    await HideWorks.user(userId);
+    HideWorks.user(userId);
   };
   return addButtonElement;
 };
@@ -34,7 +34,7 @@ export const createTagBlockButton = (tag: string) => {
   spanElementTagNgButton.textContent = '[+]';
   spanElementTagNgButton.onclick = async () => {
     await ChromeStorage.addBlockTag(tag);
-    await HideWorks.tag(tag);
+    HideWorks.tag(tag);
   };
   return spanElementTagNgButton;
 };
@@ -63,14 +63,13 @@ export const createTagContainer = (worksTags: string[]) => {
   return divElement;
 };
 
-export const createTagToggleButton = async () => {
+export const createTagToggleButton = () => {
   const toggleButtonElement = document.createElement('span');
   toggleButtonElement.className = 'pf-tag-toggle-button';
   toggleButtonElement.textContent = '▼';
   toggleButtonElement.onclick = (event) => {
     const target = event.target as HTMLElement;
-    const card =
-      target.closest('li') ?? target.closest('[class*="col-span"]');
+    const card = getCardContainer(target);
     const selectedTagContainer =
       card?.querySelector<HTMLElement>('.pf-tag-container');
 

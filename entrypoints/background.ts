@@ -1,22 +1,8 @@
 export default defineBackground(() => {
-  console.log('background.ts');
-
-  const browserType = import.meta.env.BROWSER;
-
-  switch (browserType) {
-    case 'chrome':
-      console.log(import.meta.env.CHROME);
-      chrome.action.onClicked.addListener(() => {
-        chrome.runtime.openOptionsPage();
-      });
-      break;
-    case 'firefox':
-      console.log(import.meta.env.FIREFOX);
-      browser.browserAction.onClicked.addListener(() => {
-        browser.runtime.openOptionsPage();
-      });
-      break;
-    default:
-      console.log(import.meta.env.BROWSER);
-  }
+  // Firefox MV2 では型定義にある action が実行時には存在しない。
+  const api: Partial<typeof browser> = browser;
+  const action = api.action ?? browser.browserAction;
+  action.onClicked.addListener(() => {
+    browser.runtime.openOptionsPage().catch(console.error);
+  });
 });

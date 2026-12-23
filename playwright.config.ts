@@ -10,7 +10,7 @@ export default defineConfig({
   timeout: 30000,
   use: {
     actionTimeout: 10000,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
   reporter: [['list'], ['html', { open: 'never' }]],
 });

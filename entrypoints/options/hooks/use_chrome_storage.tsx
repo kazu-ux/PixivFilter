@@ -1,57 +1,30 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useEffect, useState } from 'react';
 
-type StorageType = 'local' | 'sync';
-
-/**
- * useChromeStorage - A custom hook to interact with Chrome Storage.
- * @param key The key for the storage item.
- * @param initialValue The initial value to use if no value exists in storage.
- * @param type The storage type ("local" or "sync").
- */
 export function useChromeStorage<T>(
-  key: string,
-  initialValue: T,
-  type: StorageType = 'local'
+  key: 'blockTags' | 'blockUsers',
+  validate: (value: unknown) => value is T[],
 ) {
-  const [value, setValue] = useState<T>(initialValue);
-  const storageArea = chrome.storage[type];
+  const [value, setValue] = useState<T[]>([]);
 
-  // Load the value from Chrome Storage
   useEffect(() => {
-    storageArea.get(key, (result) => {
-      if (browser.runtime.lastError) {
-        console.error(browser.runtime.lastError);
-        return;
-      }
-      if (result[key] !== undefined) {
-        setValue(result[key] as T);
-      }
-    });
-  }, [key, storageArea]);
+    // 初期読み込み中に届いた変更を古い値で上書きしない。
+    let acceptInitial = true;
+    const apply = (next: unknown) => setValue(validate(next) ? next : []);
+    const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !changes[key]) return;
+      acceptInitial = false;
+      apply(changes[key].newValue);
+    };
+    chrome.storage.onChanged.addListener(onChange);
+    chrome.storage.local.get(key).then((result) => {
+      if (acceptInitial) apply(result[key]);
+    }).catch(console.error);
+    return () => {
+      acceptInitial = false;
+      chrome.storage.onChanged.removeListener(onChange);
+    };
+  }, [key, validate]);
 
-  // Update the value in browser Storage
-  const updateValue = useCallback(
-    (newValue: T) => {
-      setValue(newValue);
-      storageArea.set({ [key]: newValue }, () => {
-        if (browser.runtime.lastError) {
-          console.error(browser.runtime.lastError);
-        }
-      });
-    },
-    [key, storageArea]
-  );
-
-  // Remove the value from browser Storage
-  const removeValue = useCallback(() => {
-    storageArea.remove(key, () => {
-      if (browser.runtime.lastError) {
-        console.error(browser.runtime.lastError);
-        return;
-      }
-      setValue(initialValue);
-    });
-  }, [key, initialValue, storageArea]);
-
-  return { value, setValue: updateValue, removeValue };
+  const save = (next: T[]) => chrome.storage.local.set({ [key]: next });
+  return { value, setValue: save };
 }

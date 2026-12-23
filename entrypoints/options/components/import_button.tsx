@@ -1,29 +1,41 @@
+import { useState } from 'react';
 import { ChromeStorage } from '@/entrypoints/utils/chrome_storage';
-import React from 'react';
+import { isConfig } from '@/entrypoints/utils/validation';
 import { importStr } from '../locales/locales';
 
-const ExportBotton = () => {
-  const [active, setActive] = React.useState(true);
-
-  const onClick = async () => {
-    setActive(false);
-
+async function selectConfigFile(): Promise<File | undefined> {
+  if (typeof window.showOpenFilePicker === 'function') {
     try {
-      const handle = (
-        await window.showOpenFilePicker({
-          types: [
-            {
-              description: 'Json file',
-              accept: { 'application/json': ['.json'] },
-            },
-          ],
-        })
-      )[0];
-      const file = await handle.getFile();
-      const text = await file.text();
-      const config = JSON.parse(text) as Partial<Config> | null;
-      if (!(config?.blockUsers && config.blockTags)) {
-        setActive(true);
+      const [handle] = await window.showOpenFilePicker({
+        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+      });
+      return handle.getFile();
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') return;
+      if (!(error instanceof TypeError)) throw error;
+    }
+  }
+
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.addEventListener('cancel', () => resolve(undefined));
+    input.addEventListener('change', () => resolve(input.files?.[0]));
+    input.click();
+  });
+}
+
+export default function ImportButton() {
+  const [loading, setLoading] = useState(false);
+
+  const importConfig = async () => {
+    setLoading(true);
+    try {
+      const file = await selectConfigFile();
+      if (!file) return;
+      const config: unknown = JSON.parse(await file.text());
+      if (!isConfig(config)) {
         alert('error');
         return;
       }
@@ -31,65 +43,17 @@ const ExportBotton = () => {
         blockUsers: config.blockUsers,
         blockTags: config.blockTags,
       });
-      setActive(true);
-      location.reload();
     } catch (error) {
-      if (error instanceof Error) {
-        if (error.name === 'AbortError') {
-          setActive(true);
-          // alert('error');
-          return;
-        }
-        if (error.name === 'SyntaxError') {
-          setActive(true);
-          alert('error');
-          return;
-        }
-      }
-
-      const inputFileElement = document.createElement('input');
-      inputFileElement.type = 'file';
-      inputFileElement.multiple = false;
-      inputFileElement.accept = '.json';
-      inputFileElement.click();
-
-      inputFileElement.addEventListener('cancel', () => {
-        setActive(true);
-      });
-      inputFileElement.addEventListener('change', async () => {
-        setActive(true);
-
-        try {
-          const file = inputFileElement.files?.[0];
-          if (!file) return;
-          const text = await file.text();
-          const config = JSON.parse(text) as Partial<Config> | null;
-          if (!(config?.blockUsers && config.blockTags)) {
-            setActive(true);
-            alert('error');
-            return;
-          }
-          await ChromeStorage.setConfig({
-            blockUsers: config.blockUsers,
-            blockTags: config.blockTags,
-          });
-          location.reload();
-        } catch (error) {
-          if (error instanceof SyntaxError) {
-            setActive(true);
-            alert('error');
-            return;
-          }
-        }
-      });
+      if (!(error instanceof SyntaxError)) console.error(error);
+      alert('error');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <button className='import-button' onClick={onClick} disabled={!active}>
-      {active ? importStr : 'loading...'}
+    <button className='import-button' onClick={() => void importConfig()} disabled={loading}>
+      {loading ? 'loading...' : importStr}
     </button>
   );
-};
-
-export default ExportBotton;
+}

@@ -1,0 +1,157 @@
+import { expect, test } from './fixtures/extension';
+import type { Page } from '@playwright/test';
+import { readStorage, setStorage } from './fixtures/synthetic-page';
+
+const existingConfig = {
+  blockUsers: [{ userName: 'Existing User', userId: '101' }],
+  blockTags: ['existing-tag'],
+};
+
+const openOptions = async (page: Page, extensionId: string) => {
+  await page.goto(`chrome-extension://${extensionId}/options.html`);
+  await page.locator('.import-button').waitFor();
+};
+
+const invalidFiles = [
+  { name: 'blockUsers object', text: JSON.stringify({ blockUsers: {}, blockTags: ['valid-tag'] }) },
+  { name: 'null user entry', text: JSON.stringify({ blockUsers: [null], blockTags: ['valid-tag'] }) },
+  { name: 'blockTags object', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }], blockTags: {} }) },
+  { name: 'null tag entry', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }], blockTags: [null] }) },
+  { name: 'non-string userName', text: JSON.stringify({ blockUsers: [{ userName: 1, userId: '2' }], blockTags: [] }) },
+  { name: 'non-string userId', text: JSON.stringify({ blockUsers: [{ userName: 'Name', userId: null }], blockTags: [] }) },
+  { name: 'missing blockUsers', text: JSON.stringify({ blockTags: ['valid-tag'] }) },
+  { name: 'missing blockTags', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }] }) },
+  { name: 'malformed JSON', text: '{"blockUsers":[' },
+];
+
+const waitForInvalidAlert = (page: Page) =>
+  page.waitForEvent('dialog').then(async (dialog) => {
+    expect(dialog.message()).toBe('error');
+    await dialog.accept();
+  });
+
+const mockConfigFile = (page: Page, text: string) =>
+  page.evaluate((contents) => {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      configurable: true,
+      value: async () => [{ getFile: async () => new File([contents], 'config.json') }],
+    });
+  }, text);
+
+async function selectFallbackFile(page: Page, text: string) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('.import-button').click();
+  await (await chooser).setFiles({
+    name: 'config.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  });
+}
+
+test('ファイルピッカーは現在形式と旧形式の有効なエクスポートを受け入れる', async ({
+  context,
+  extensionId,
+}) => {
+  await setStorage(context, existingConfig);
+  const page = await context.newPage();
+  await openOptions(page, extensionId);
+
+  const navigations: string[] = [];
+  page.on('framenavigated', (frame) => navigations.push(frame.url()));
+  for (const config of [
+    { blockUsers: [{ userName: 'Imported', userId: '202' }], blockTags: ['tag'] },
+    {
+      blockUsers: [{ userName: 'Legacy', userId: '303', extra: true }],
+      blockTags: ['legacy-tag'],
+      legacyMetadata: { version: 1 },
+    },
+  ]) {
+    await mockConfigFile(page, JSON.stringify(config));
+    await page.locator('.import-button').click();
+    await expect(page.locator('.user-select option')).toHaveText(config.blockUsers.map(user => user.userName));
+    await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
+    expect(navigations).toEqual([]);
+    await expect.poll(() => readStorage(context)).toEqual({
+      blockUsers: config.blockUsers,
+      blockTags: config.blockTags,
+    });
+  }
+});
+
+test('ファイルピッカーは不正な設定を拒否し、既存設定を上書きしない', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await setStorage(context, existingConfig);
+  await openOptions(page, extensionId);
+
+  for (const file of invalidFiles) {
+    await mockConfigFile(page, file.text);
+    const alert = waitForInvalidAlert(page);
+    await page.locator('.import-button').click();
+    await alert;
+    await expect.poll(() => readStorage(context)).toEqual(existingConfig);
+  }
+});
+
+test('どちらのピッカーをキャンセルしても設定を保持し、再試行できる', async ({ context, page, extensionId }) => {
+  await setStorage(context, existingConfig);
+  await openOptions(page, extensionId);
+  const button = page.locator('.import-button');
+  const alerts: string[] = [];
+  page.on('dialog', async dialog => {
+    alerts.push(dialog.message());
+    await dialog.dismiss();
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      configurable: true,
+      value: () => Promise.reject(new DOMException('Canceled', 'AbortError')),
+    });
+  });
+  await button.click();
+  await expect(button).toBeEnabled();
+
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', { value: undefined });
+  });
+  const chooser = page.waitForEvent('filechooser');
+  await button.click();
+  const picker = await chooser;
+  await expect(button).toBeDisabled();
+  await picker.element().dispatchEvent('cancel');
+  await expect(button).toBeEnabled();
+  expect(alerts).toEqual([]);
+  expect(await readStorage(context)).toEqual(existingConfig);
+});
+
+test('フォールバックのピッカーは有効な設定を受け入れ、不正な設定を拒否する', async ({
+  context,
+  extensionId,
+}) => {
+  const page = await context.newPage();
+  await setStorage(context, existingConfig);
+  await openOptions(page, extensionId);
+
+  await page.evaluate(() => {
+    Object.defineProperty(window, 'showOpenFilePicker', {
+      configurable: true,
+      value: async () => {
+        throw new TypeError('Picker unavailable');
+      },
+    });
+  });
+  await selectFallbackFile(page, JSON.stringify({ blockUsers: [], blockTags: ['imported'] }));
+  await expect(page.locator('.tag-select option')).toHaveText('imported');
+  await expect(page.locator('.user-select option')).toHaveCount(0);
+  await expect.poll(() => readStorage(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
+
+  for (const file of invalidFiles) {
+    await setStorage(context, existingConfig);
+    const alert = waitForInvalidAlert(page);
+    await selectFallbackFile(page, file.text);
+    await alert;
+    await expect.poll(() => readStorage(context)).toEqual(existingConfig);
+  }
+});

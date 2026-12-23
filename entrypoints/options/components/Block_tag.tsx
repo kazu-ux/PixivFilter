@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Modal from './myModal';
 import styles from './Block_tag.module.css';
 import { useChromeStorage } from '../hooks/use_chrome_storage';
+import { isBlockTags } from '../../utils/validation';
 import {
   blockTagsStr,
   addDescriptionStr,
@@ -11,7 +12,7 @@ import {
 } from '../locales/locales';
 
 export const BlockTag = () => {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const selectRef = useRef<HTMLSelectElement>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -19,46 +20,18 @@ export const BlockTag = () => {
   const closeModal = () => {
     setIsModalOpen(false);
     setInputValue('');
-    setIsHidden(true);
   };
 
   const [inputValue, setInputValue] = useState('');
-  const { value: blockTags, setValue: setBlockTags } = useChromeStorage<
-    string[]
-  >('blockTags', []);
+  const { value: blockTags, setValue: setBlockTags } = useChromeStorage('blockTags', isBlockTags);
 
-  const [isHidden, setIsHidden] = useState(true);
+  const isDuplicate = blockTags.includes(inputValue);
 
-  useEffect(() => {
-    if (isModalOpen && inputRef.current) {
-      inputRef.current.focus();
-    }
-  }, [isModalOpen]);
-
-  const onClick = async () => {
-    const select = document.querySelector(
-      'select.tag-select'
-    ) as HTMLSelectElement;
-    const tagOptions = select.options;
-    const allTags = Array.from(tagOptions).map((option) => option.value);
-    const selectedTags = Array.from(tagOptions)
-      .map((option) => {
-        if (option.selected) {
-          const tagName = option.textContent;
-          if (!tagName) return;
-
-          return tagName;
-        }
-      })
-      .filter(Boolean)
-      .filter((item): item is NonNullable<typeof item> => item !== null); // undefined を除く
-
-    if (!selectedTags.includes) return;
-
-    // 2つの配列の差分を抽出
-    const diffTags = allTags.filter((tag) => !selectedTags.includes(tag));
-    setBlockTags(diffTags);
-    select.selectedIndex = -1;
+  const onClick = () => {
+    const select = selectRef.current;
+    if (!select || select.selectedOptions.length === 0) return;
+    const selected = new Set(Array.from(select.selectedOptions, option => option.value));
+    setBlockTags(blockTags.filter(tag => !selected.has(tag))).catch(console.error);
   };
 
   return (
@@ -69,7 +42,7 @@ export const BlockTag = () => {
       </div>
 
       <div className='select-container'>
-        <select className='tag-select' multiple name='tagNames'>
+        <select ref={selectRef} className='tag-select' multiple name='tagNames'>
           {blockTags.map((tag) => {
             return (
               <option value={tag} key={tag}>
@@ -86,28 +59,22 @@ export const BlockTag = () => {
               onSubmit={(e) => {
                 e.preventDefault();
                 // すでに登録されている場合は追加しない
-                if (blockTags.includes(inputValue)) return;
+                if (isDuplicate) return;
 
-                setBlockTags([...blockTags, inputValue]);
-                setInputValue('');
-                closeModal();
+                setBlockTags([...blockTags, inputValue]).then(closeModal).catch(console.error);
               }}
             >
               <div>{addDescriptionStr}</div>
               <input
-                ref={inputRef}
+                autoFocus
                 type='text'
                 name='keyword'
                 className='input'
                 value={inputValue}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setIsHidden(!blockTags.includes(value));
-                  setInputValue(value);
-                }}
+                onChange={(e) => setInputValue(e.target.value)}
               />
               <button type='submit'>{addButtonStr}</button>
-              <div hidden={isHidden}>{uniqueErrorStr}</div>
+              <div hidden={!isDuplicate}>{uniqueErrorStr}</div>
             </form>
           </Modal>
 
