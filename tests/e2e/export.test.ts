@@ -21,21 +21,28 @@ for (const { mode, label } of modes) {
   test(`保存ダイアログ: ${label}`, async ({ page }) => {
     await page.evaluate((mode) => {
       const state = document.body.dataset;
-      HTMLAnchorElement.prototype.click = () => { state.download = 'unexpected'; };
+      HTMLAnchorElement.prototype.click = () => {
+        state.download = 'unexpected';
+      };
       Object.defineProperty(window, 'showSaveFilePicker', {
         value: async ({ suggestedName }: SaveFilePickerOptions) => {
           state.filename = suggestedName;
           await new Promise<void>((resolve) => {
-            window.addEventListener('finish-picker', () => resolve(), { once: true });
+            window.addEventListener('finish-picker', () => resolve(), {
+              once: true,
+            });
           });
-          if (mode === 'cancel') throw new DOMException('Canceled', 'AbortError');
+          if (mode === 'cancel')
+            throw new DOMException('Canceled', 'AbortError');
           return {
             createWritable: () => ({
               write: (text: string) => {
                 state.content = text;
                 if (mode === 'write-error') throw new TypeError('Write failed');
               },
-              close: () => { state.closed = 'yes'; },
+              close: () => {
+                state.closed = 'yes';
+              },
             }),
           };
         },
@@ -52,15 +59,21 @@ for (const { mode, label } of modes) {
     await expect(button).toBeEnabled();
     await expect(button).toHaveText(label);
     if (mode !== 'cancel') {
-      await expect(body).toHaveAttribute('data-content', JSON.stringify(config));
+      await expect(body).toHaveAttribute(
+        'data-content',
+        JSON.stringify(config),
+      );
     }
-    if (mode === 'save') await expect(body).toHaveAttribute('data-closed', 'yes');
+    if (mode === 'save')
+      await expect(body).toHaveAttribute('data-closed', 'yes');
     else expect(await body.getAttribute('data-closed')).toBeNull();
     expect(await body.getAttribute('data-download')).toBeNull();
   });
 }
 
-test('ピッカー非対応: ダウンロードしたバックアップから両方のリストを復元する', async ({ page }) => {
+test('ピッカー非対応: ダウンロードしたバックアップから両方のリストを復元する', async ({
+  page,
+}) => {
   await page.evaluate(() => {
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
     Object.defineProperty(window, 'showOpenFilePicker', { value: undefined });
@@ -75,7 +88,11 @@ test('ピッカー非対応: ダウンロードしたバックアップから両
   const chooser = page.waitForEvent('filechooser');
   await page.locator('.import-button').click();
   await (await chooser).setFiles(path);
-  await expect.poll(() => page.evaluate(() =>
-    chrome.storage.local.get(['blockUsers', 'blockTags'])
-  )).toEqual(config);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        chrome.storage.local.get(['blockUsers', 'blockTags']),
+      ),
+    )
+    .toEqual(config);
 });

@@ -13,14 +13,50 @@ const openOptions = async (page: Page, extensionId: string) => {
 };
 
 const invalidFiles = [
-  { name: 'blockUsers object', text: JSON.stringify({ blockUsers: {}, blockTags: ['valid-tag'] }) },
-  { name: 'null user entry', text: JSON.stringify({ blockUsers: [null], blockTags: ['valid-tag'] }) },
-  { name: 'blockTags object', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }], blockTags: {} }) },
-  { name: 'null tag entry', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }], blockTags: [null] }) },
-  { name: 'non-string userName', text: JSON.stringify({ blockUsers: [{ userName: 1, userId: '2' }], blockTags: [] }) },
-  { name: 'non-string userId', text: JSON.stringify({ blockUsers: [{ userName: 'Name', userId: null }], blockTags: [] }) },
-  { name: 'missing blockUsers', text: JSON.stringify({ blockTags: ['valid-tag'] }) },
-  { name: 'missing blockTags', text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }] }) },
+  {
+    name: 'blockUsers object',
+    text: JSON.stringify({ blockUsers: {}, blockTags: ['valid-tag'] }),
+  },
+  {
+    name: 'null user entry',
+    text: JSON.stringify({ blockUsers: [null], blockTags: ['valid-tag'] }),
+  },
+  {
+    name: 'blockTags object',
+    text: JSON.stringify({
+      blockUsers: [{ userName: 'Valid', userId: '1' }],
+      blockTags: {},
+    }),
+  },
+  {
+    name: 'null tag entry',
+    text: JSON.stringify({
+      blockUsers: [{ userName: 'Valid', userId: '1' }],
+      blockTags: [null],
+    }),
+  },
+  {
+    name: 'non-string userName',
+    text: JSON.stringify({
+      blockUsers: [{ userName: 1, userId: '2' }],
+      blockTags: [],
+    }),
+  },
+  {
+    name: 'non-string userId',
+    text: JSON.stringify({
+      blockUsers: [{ userName: 'Name', userId: null }],
+      blockTags: [],
+    }),
+  },
+  {
+    name: 'missing blockUsers',
+    text: JSON.stringify({ blockTags: ['valid-tag'] }),
+  },
+  {
+    name: 'missing blockTags',
+    text: JSON.stringify({ blockUsers: [{ userName: 'Valid', userId: '1' }] }),
+  },
   { name: 'malformed JSON', text: '{"blockUsers":[' },
 ];
 
@@ -34,7 +70,9 @@ const mockConfigFile = (page: Page, text: string) =>
   page.evaluate((contents) => {
     Object.defineProperty(window, 'showOpenFilePicker', {
       configurable: true,
-      value: async () => [{ getFile: async () => new File([contents], 'config.json') }],
+      value: async () => [
+        { getFile: async () => new File([contents], 'config.json') },
+      ],
     });
   }, text);
 
@@ -59,7 +97,10 @@ test('ファイルピッカーは現在形式と旧形式の有効なエクス�
   const navigations: string[] = [];
   page.on('framenavigated', (frame) => navigations.push(frame.url()));
   for (const config of [
-    { blockUsers: [{ userName: 'Imported', userId: '202' }], blockTags: ['tag'] },
+    {
+      blockUsers: [{ userName: 'Imported', userId: '202' }],
+      blockTags: ['tag'],
+    },
     {
       blockUsers: [{ userName: 'Legacy', userId: '303', extra: true }],
       blockTags: ['legacy-tag'],
@@ -68,13 +109,19 @@ test('ファイルピッカーは現在形式と旧形式の有効なエクス�
   ]) {
     await mockConfigFile(page, JSON.stringify(config));
     await page.locator('.import-button').click();
-    await expect(page.locator('.user-select option')).toHaveText(config.blockUsers.map(user => user.userName));
-    await expect(page.locator('.tag-select option')).toHaveText(config.blockTags);
+    await expect(page.locator('.user-select option')).toHaveText(
+      config.blockUsers.map((user) => user.userName),
+    );
+    await expect(page.locator('.tag-select option')).toHaveText(
+      config.blockTags,
+    );
     expect(navigations).toEqual([]);
-    await expect.poll(() => readStorage(context)).toEqual({
-      blockUsers: config.blockUsers,
-      blockTags: config.blockTags,
-    });
+    await expect
+      .poll(() => readStorage(context))
+      .toEqual({
+        blockUsers: config.blockUsers,
+        blockTags: config.blockTags,
+      });
   }
 });
 
@@ -95,12 +142,16 @@ test('ファイルピッカーは不正な設定を拒否し、既存設定を�
   }
 });
 
-test('どちらのピッカーをキャンセルしても設定を保持し、再試行できる', async ({ context, page, extensionId }) => {
+test('どちらのピッカーをキャンセルしても設定を保持し、再試行できる', async ({
+  context,
+  page,
+  extensionId,
+}) => {
   await setStorage(context, existingConfig);
   await openOptions(page, extensionId);
   const button = page.locator('.import-button');
   const alerts: string[] = [];
-  page.on('dialog', async dialog => {
+  page.on('dialog', async (dialog) => {
     alerts.push(dialog.message());
     await dialog.dismiss();
   });
@@ -142,10 +193,15 @@ test('フォールバックのピッカーは有効な設定を受け入れ、�
       },
     });
   });
-  await selectFallbackFile(page, JSON.stringify({ blockUsers: [], blockTags: ['imported'] }));
+  await selectFallbackFile(
+    page,
+    JSON.stringify({ blockUsers: [], blockTags: ['imported'] }),
+  );
   await expect(page.locator('.tag-select option')).toHaveText('imported');
   await expect(page.locator('.user-select option')).toHaveCount(0);
-  await expect.poll(() => readStorage(context)).toEqual({ blockUsers: [], blockTags: ['imported'] });
+  await expect
+    .poll(() => readStorage(context))
+    .toEqual({ blockUsers: [], blockTags: ['imported'] });
 
   for (const file of invalidFiles) {
     await setStorage(context, existingConfig);

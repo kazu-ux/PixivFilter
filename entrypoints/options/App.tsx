@@ -7,11 +7,11 @@ import './option_page.css';
 
 function IndexPopup() {
   return (
-    <div className='App'>
+    <div className="App">
       <BlockUser />
       <BlockTag />
 
-      <div className='import-export-buttons'>
+      <div className="import-export-buttons">
         <ExportButton />
         <ImportButton />
       </div>

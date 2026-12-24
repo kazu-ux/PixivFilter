@@ -7,7 +7,9 @@ async function selectConfigFile(): Promise<File | undefined> {
   if (typeof window.showOpenFilePicker === 'function') {
     try {
       const [handle] = await window.showOpenFilePicker({
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
+        types: [
+          { description: 'JSON', accept: { 'application/json': ['.json'] } },
+        ],
       });
       return handle.getFile();
     } catch (error) {
@@ -52,7 +54,12 @@ export default function ImportButton() {
   };
 
   return (
-    <button className='import-button' onClick={() => void importConfig()} disabled={loading}>
+    <button
+      type="button"
+      className="import-button"
+      onClick={() => void importConfig()}
+      disabled={loading}
+    >
       {loading ? 'loading...' : importStr}
     </button>
   );

@@ -7,13 +7,20 @@ export default function filterData(
   blockTags: ReadonlySet<string>,
 ): unknown {
   if (Array.isArray(data)) {
-    return data.filter((item: unknown) => {
-      if (!isRecord(item) || item.isAdContainer) return true;
-      return !(typeof item.userId === 'string' && blockUserIds.has(item.userId)) &&
-        !(Array.isArray(item.tags) && item.tags.some(
-          (tag: unknown) => typeof tag === 'string' && blockTags.has(tag),
-        ));
-    }).map((item: unknown) => filterData(item, blockUserIds, blockTags));
+    return data
+      .filter((item: unknown) => {
+        if (!isRecord(item) || item.isAdContainer) return true;
+        return (
+          !(typeof item.userId === 'string' && blockUserIds.has(item.userId)) &&
+          !(
+            Array.isArray(item.tags) &&
+            item.tags.some(
+              (tag: unknown) => typeof tag === 'string' && blockTags.has(tag),
+            )
+          )
+        );
+      })
+      .map((item: unknown) => filterData(item, blockUserIds, blockTags));
   }
   if (isRecord(data)) {
     for (const key of Object.keys(data)) {

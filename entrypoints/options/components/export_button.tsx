@@ -5,14 +5,18 @@ import { exportStr } from '../locales/locales';
 const fileName = 'block_list.json';
 
 async function exportConfig() {
-  const handle = typeof window.showSaveFilePicker === 'function'
-    ? await window.showSaveFilePicker({
-        suggestedName: fileName,
-        types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }],
-      })
-    : null;
+  const handle =
+    typeof window.showSaveFilePicker === 'function'
+      ? await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [
+            { description: 'JSON', accept: { 'application/json': ['.json'] } },
+          ],
+        })
+      : null;
   const [blockUsers, blockTags] = await Promise.all([
-    ChromeStorage.getBlockUsers(), ChromeStorage.getBlockTags(),
+    ChromeStorage.getBlockUsers(),
+    ChromeStorage.getBlockTags(),
   ]);
   const content = JSON.stringify({ blockUsers, blockTags });
   if (handle) {
@@ -47,7 +51,12 @@ export default function ExportButton() {
   };
 
   return (
-    <button className='export-button' onClick={() => void onClick()} disabled={loading}>
+    <button
+      type="button"
+      className="export-button"
+      onClick={() => void onClick()}
+      disabled={loading}
+    >
       {loading ? 'loading...' : exportStr}
     </button>
   );
