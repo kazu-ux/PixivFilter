@@ -14,8 +14,12 @@ export function isRequestId(value: unknown): value is string {
 export type WorkTags = { id: string; tags: string[] };
 
 export function isWorkTags(value: unknown): value is WorkTags {
-  return isRecord(value) && typeof value.id === 'string' &&
-    Array.isArray(value.tags) && value.tags.every((tag) => typeof tag === 'string');
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    Array.isArray(value.tags) &&
+    value.tags.every((tag) => typeof tag === 'string')
+  );
 }
 
 // Bound untrusted JSON before traversing it or building UI from it.
@@ -27,8 +31,11 @@ export function parseFilterJson(json: unknown): unknown {
   const pending = [{ value: data, depth: 0 }];
   let count = 0;
   while (pending.length) {
-    const { value, depth } = pending.pop()!;
-    if (++count > 100000 || depth > 64) throw new Error('Filter payload too complex');
+    const next = pending.pop();
+    if (!next) break;
+    const { value, depth } = next;
+    if (++count > 100000 || depth > 64)
+      throw new Error('Filter payload too complex');
     if (value !== null && typeof value === 'object') {
       for (const child of Object.values(value)) {
         pending.push({ value: child, depth: depth + 1 });

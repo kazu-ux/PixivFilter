@@ -3,23 +3,34 @@ export function getCardContainer(element: Element): HTMLElement | null {
   return card instanceof HTMLElement ? card : null;
 }
 
-export function forEachMatch(root: Document | Element, selector: string, visit: (element: Element) => void) {
+export function forEachMatch(
+  root: Document | Element,
+  selector: string,
+  visit: (element: Element) => void,
+) {
   if (root instanceof Element && root.matches(selector)) visit(root);
   root.querySelectorAll(selector).forEach(visit);
 }
 
+// biome-ignore lint/complexity/noStaticOnlyClass: Preserve the existing HideWorks API.
 export class HideWorks {
-  static inRoot(root: Document | Element, userIds: ReadonlySet<string>, tags: ReadonlySet<string>) {
+  static inRoot(
+    root: Document | Element,
+    userIds: ReadonlySet<string>,
+    tags: ReadonlySet<string>,
+  ) {
     if (userIds.size) {
       forEachMatch(root, '[data-pf-user-id]', (card) => {
-        if (card instanceof HTMLElement && userIds.has(card.getAttribute('data-pf-user-id')!)) {
+        const id = card.getAttribute('data-pf-user-id');
+        if (card instanceof HTMLElement && id !== null && userIds.has(id)) {
           card.style.display = 'none';
         }
       });
     }
     if (tags.size) {
       forEachMatch(root, '[data-tag-name]', (element) => {
-        if (!tags.has(element.getAttribute('data-tag-name')!)) return;
+        const tag = element.getAttribute('data-tag-name');
+        if (tag === null || !tags.has(tag)) return;
         const card = getCardContainer(element);
         if (card) card.style.display = 'none';
       });
@@ -28,7 +39,7 @@ export class HideWorks {
 
   static user(userId: string) {
     const cards = document.querySelectorAll<HTMLElement>(
-      `[data-pf-user-id="${CSS.escape(userId)}"]`
+      `[data-pf-user-id="${CSS.escape(userId)}"]`,
     );
     cards.forEach((card) => {
       card.style.display = 'none';
@@ -37,7 +48,7 @@ export class HideWorks {
 
   static tag(tagName: string) {
     const works: NodeListOf<HTMLElement> = document.querySelectorAll(
-      `[data-tag-name="${CSS.escape(tagName)}"]`
+      `[data-tag-name="${CSS.escape(tagName)}"]`,
     );
 
     works.forEach((element) => {

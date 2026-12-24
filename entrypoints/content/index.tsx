@@ -4,8 +4,13 @@ import collectArrays from './utils/collect_arrays';
 import filterData from './utils/filter_json';
 import { forEachMatch, getCardContainer, HideWorks } from './utils/hide_works';
 import {
-  FILTER_REQUEST, FILTER_RESPONSE, isRecord, isRequestId, isWorkTags,
-  parseFilterJson, type WorkTags,
+  FILTER_REQUEST,
+  FILTER_RESPONSE,
+  isRecord,
+  isRequestId,
+  isWorkTags,
+  parseFilterJson,
+  type WorkTags,
 } from './utils/filter_bridge';
 
 import './styles/style.css';
@@ -25,7 +30,8 @@ export default defineContentScript({
     let blockTags = new Set<string>();
     let blockUserIds = new Set<string>();
     const settingsReady = Promise.all([
-      ChromeStorage.getBlockUsers(), ChromeStorage.getBlockTags(),
+      ChromeStorage.getBlockUsers(),
+      ChromeStorage.getBlockTags(),
     ]).then(([users, tags]) => {
       blockTags = new Set(tags);
       blockUserIds = new Set(users.map((user) => user.userId));
@@ -37,14 +43,17 @@ export default defineContentScript({
     sessionStorage.removeItem('pf-work-tags');
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || (!changes.blockTags && !changes.blockUsers)) return;
+      if (area !== 'local' || (!changes.blockTags && !changes.blockUsers))
+        return;
       if (changes.blockTags) {
         const tags = changes.blockTags.newValue;
         blockTags = new Set(isBlockTags(tags) ? tags : []);
       }
       if (changes.blockUsers) {
         const users = changes.blockUsers.newValue;
-        blockUserIds = new Set(isBlockUsers(users) ? users.map(user => user.userId) : []);
+        blockUserIds = new Set(
+          isBlockUsers(users) ? users.map((user) => user.userId) : [],
+        );
       }
       hideBlockedWorks();
     });
@@ -64,15 +73,18 @@ export default defineContentScript({
         }
       });
       while (workTagsCache.size > 5000) {
-        workTagsCache.delete(workTagsCache.keys().next().value!);
+        const oldest = workTagsCache.keys().next();
+        if (oldest.done) break;
+        workTagsCache.delete(oldest.value);
       }
     };
 
     const appendTagContainer = (link: Element, tags: string[]) => {
       const card = getCardContainer(link);
       if (!card) return;
-      if (!card.querySelector('.pf-tag-container')) card.append(createTagContainer(tags));
-      if (tags.some(tag => blockTags.has(tag))) card.style.display = 'none';
+      if (!card.querySelector('.pf-tag-container'))
+        card.append(createTagContainer(tags));
+      if (tags.some((tag) => blockTags.has(tag))) card.style.display = 'none';
     };
 
     const setTagContainer = (worksData: WorkTags[]) => {
@@ -89,7 +101,12 @@ export default defineContentScript({
     const handleMessage = async (event: MessageEvent<unknown>) => {
       if (event.source !== window || event.origin !== location.origin) return;
       const message = event.data;
-      if (!isRecord(message) || message.type !== FILTER_REQUEST || !isRequestId(message.id)) return;
+      if (
+        !isRecord(message) ||
+        message.type !== FILTER_REQUEST ||
+        !isRequestId(message.id)
+      )
+        return;
       // This is an untrusted page-data interface, not an authenticated channel.
       // It exposes neither storage operations nor a block-list read operation.
       try {
@@ -97,10 +114,20 @@ export default defineContentScript({
         await settingsReady;
         const works = collectArrays(data).filter(isWorkTags);
         const filtered = filterData(data, blockUserIds, blockTags);
-        window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: JSON.stringify(filtered) }, location.origin);
+        window.postMessage(
+          {
+            type: FILTER_RESPONSE,
+            id: message.id,
+            json: JSON.stringify(filtered),
+          },
+          location.origin,
+        );
         setTagContainer(works);
       } catch {
-        window.postMessage({ type: FILTER_RESPONSE, id: message.id, json: null }, location.origin);
+        window.postMessage(
+          { type: FILTER_RESPONSE, id: message.id, json: null },
+          location.origin,
+        );
       }
     };
     window.addEventListener('message', (event) => {
@@ -170,8 +197,14 @@ export default defineContentScript({
       forEachMatch(root, '[aria-haspopup]', processUserElement);
       // ユーザーリンクだけが既存の要素に追加される場合もある。
       if (root instanceof Element) {
-        const parent = root.parentElement?.closest('[aria-haspopup], .pf-wrapper');
-        if (parent && (root.matches('[href*="/users/"]') || root.querySelector('[href*="/users/"]'))) {
+        const parent = root.parentElement?.closest(
+          '[aria-haspopup], .pf-wrapper',
+        );
+        if (
+          parent &&
+          (root.matches('[href*="/users/"]') ||
+            root.querySelector('[href*="/users/"]'))
+        ) {
           processUserElement(parent);
         }
       }
@@ -179,7 +212,8 @@ export default defineContentScript({
         const tag = element.getAttribute('data-gtm-label');
         const span = element.closest('span');
         if (!tag || !span) return;
-        if (!span.querySelector('.pf-tag-ng-button')) span.append(createTagBlockButton(tag));
+        if (!span.querySelector('.pf-tag-ng-button'))
+          span.append(createTagBlockButton(tag));
         if (blockTags.has(tag)) {
           const card = getCardContainer(span);
           if (card) card.style.display = 'none';
@@ -224,10 +258,12 @@ export default defineContentScript({
       }
     });
 
-    observer.observe(document.querySelector('body') ?? document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-
+    observer.observe(
+      document.querySelector('body') ?? document.documentElement,
+      {
+        childList: true,
+        subtree: true,
+      },
+    );
   },
 });

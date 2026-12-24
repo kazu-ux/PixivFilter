@@ -23,26 +23,33 @@ export const BlockTag = () => {
   };
 
   const [inputValue, setInputValue] = useState('');
-  const { value: blockTags, setValue: setBlockTags } = useChromeStorage('blockTags', isBlockTags);
+  const { value: blockTags, setValue: setBlockTags } = useChromeStorage(
+    'blockTags',
+    isBlockTags,
+  );
 
   const isDuplicate = blockTags.includes(inputValue);
 
   const onClick = () => {
     const select = selectRef.current;
     if (!select || select.selectedOptions.length === 0) return;
-    const selected = new Set(Array.from(select.selectedOptions, option => option.value));
-    setBlockTags(blockTags.filter(tag => !selected.has(tag))).catch(console.error);
+    const selected = new Set(
+      Array.from(select.selectedOptions, (option) => option.value),
+    );
+    setBlockTags(blockTags.filter((tag) => !selected.has(tag))).catch(
+      console.error,
+    );
   };
 
   return (
-    <div className='ng-config-container'>
-      <div className='title-container'>
-        <div className='ng-tag-title'>{blockTagsStr}</div>
-        <div className='tags-count'>({blockTags.length})</div>
+    <div className="ng-config-container">
+      <div className="title-container">
+        <div className="ng-tag-title">{blockTagsStr}</div>
+        <div className="tags-count">({blockTags.length})</div>
       </div>
 
-      <div className='select-container'>
-        <select ref={selectRef} className='tag-select' multiple name='tagNames'>
+      <div className="select-container">
+        <select ref={selectRef} className="tag-select" multiple name="tagNames">
           {blockTags.map((tag) => {
             return (
               <option value={tag} key={tag}>
@@ -54,35 +61,48 @@ export const BlockTag = () => {
         <div className={styles.buttonContainer}>
           <Modal isOpen={isModalOpen} onClose={closeModal}>
             <form
-              action=''
-              method='get'
+              action=""
+              method="get"
               onSubmit={(e) => {
                 e.preventDefault();
                 // すでに登録されている場合は追加しない
                 if (isDuplicate) return;
 
-                setBlockTags([...blockTags, inputValue]).then(closeModal).catch(console.error);
+                setBlockTags([...blockTags, inputValue])
+                  .then(closeModal)
+                  .catch(console.error);
               }}
             >
               <div>{addDescriptionStr}</div>
               <input
+                // biome-ignore lint/a11y/noAutofocus: Focus the input when the user opens the modal.
                 autoFocus
-                type='text'
-                name='keyword'
-                className='input'
+                type="text"
+                name="keyword"
+                className="input"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
               />
-              <button type='submit'>{addButtonStr}</button>
+              <button type="submit">{addButtonStr}</button>
               <div hidden={!isDuplicate}>{uniqueErrorStr}</div>
             </form>
           </Modal>
 
-          <button className='tag-add-button' name='add' onClick={openModal}>
+          <button
+            type="button"
+            className="tag-add-button"
+            name="add"
+            onClick={openModal}
+          >
             {addButtonStr}
           </button>
 
-          <button className='tag-remove-button' name='remove' onClick={onClick}>
+          <button
+            type="button"
+            className="tag-remove-button"
+            name="remove"
+            onClick={onClick}
+          >
             {removeButtonStr}
           </button>
         </div>

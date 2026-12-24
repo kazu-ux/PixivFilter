@@ -1,5 +1,5 @@
 import { test as base, chromium, type BrowserContext } from '@playwright/test';
-import path from 'path';
+import path from 'node:path';
 
 const extensionPath = path.resolve(process.cwd(), '.output/chrome-mv3');
 
@@ -16,7 +16,7 @@ export const test = base.extend<{
   extensionId: string;
 }>({
   // テストごとに独立したブラウザコンテキストを作成
-  // eslint-disable-next-line no-empty-pattern -- Playwright requires object destructuring for fixture dependencies.
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires object destructuring for fixture dependencies.
   context: async ({}, use) => {
     const context = await chromium.launchPersistentContext('', {
       headless: false,

@@ -10,9 +10,9 @@ export const createUserBlockButton = () => {
   addButtonElement.textContent = '[+]';
 
   addButtonElement.onclick = async (event) => {
-    const userElement = (
-      event.target as HTMLElement
-    ).parentElement?.querySelector('[href*="users"]');
+    if (!(event.target instanceof Element)) return;
+    const userElement =
+      event.target.parentElement?.querySelector('[href*="users"]');
     const userId = userElement?.getAttribute('data-gtm-value');
     const userName =
       userElement?.children[0]?.getAttribute('title') ??
@@ -68,7 +68,8 @@ export const createTagToggleButton = () => {
   toggleButtonElement.className = 'pf-tag-toggle-button';
   toggleButtonElement.textContent = '▼';
   toggleButtonElement.onclick = (event) => {
-    const target = event.target as HTMLElement;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
     const card = getCardContainer(target);
     const selectedTagContainer =
       card?.querySelector<HTMLElement>('.pf-tag-container');

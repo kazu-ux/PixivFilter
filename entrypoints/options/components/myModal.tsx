@@ -16,7 +16,10 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children }) => {
     };
 
     const handleMouseDown = (e: MouseEvent) => {
-      if ((e.target as HTMLElement).classList.contains('modal_overlay')) {
+      if (
+        e.target instanceof Element &&
+        e.target.classList.contains('modal_overlay')
+      ) {
         onClose();
       }
     };
@@ -33,15 +36,15 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children }) => {
   if (!isOpen) return null;
 
   return ReactDOM.createPortal(
-    <div style={styles.overlay} className='modal_overlay'>
+    <div style={styles.overlay} className="modal_overlay">
       <div style={styles.modal}>
-        <button onClick={onClose} style={styles.closeButton}>
+        <button type="button" onClick={onClose} style={styles.closeButton}>
           ×
         </button>
         {children}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 };
 

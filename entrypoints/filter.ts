@@ -1,7 +1,12 @@
 import { defineUnlistedScript } from 'wxt/utils/define-unlisted-script';
 import {
-  FILTER_REQUEST, FILTER_RESPONSE, FILTER_TIMEOUT_MS,
-  isRecord, isRequestId, MAX_JSON_LENGTH, parseFilterJson,
+  FILTER_REQUEST,
+  FILTER_RESPONSE,
+  FILTER_TIMEOUT_MS,
+  isRecord,
+  isRequestId,
+  MAX_JSON_LENGTH,
+  parseFilterJson,
 } from './content/utils/filter_bridge';
 
 const targetUrls = [
@@ -16,7 +21,8 @@ const targetUrls = [
 const pending = new Map<string, (json: string | null) => void>();
 
 function requestFilter(json: string): Promise<string | null> {
-  if (json.length > MAX_JSON_LENGTH || pending.size >= 64) return Promise.resolve(null);
+  if (json.length > MAX_JSON_LENGTH || pending.size >= 64)
+    return Promise.resolve(null);
   return new Promise((resolve) => {
     const id = crypto.randomUUID();
     const finish = (result: string | null) => {
@@ -35,20 +41,33 @@ export default defineUnlistedScript(() => {
   window.addEventListener('message', (event: MessageEvent<unknown>) => {
     if (event.source !== window || event.origin !== location.origin) return;
     const message = event.data;
-    if (!isRecord(message) || message.type !== FILTER_RESPONSE ||
+    if (
+      !isRecord(message) ||
+      message.type !== FILTER_RESPONSE ||
       !isRequestId(message.id) ||
-      !(message.json === null || (typeof message.json === 'string' &&
-        message.json.length <= MAX_JSON_LENGTH))) return;
+      !(
+        message.json === null ||
+        (typeof message.json === 'string' &&
+          message.json.length <= MAX_JSON_LENGTH)
+      )
+    )
+      return;
     pending.get(message.id)?.(message.json);
   });
 
-  window.fetch = async function (...args) {
+  window.fetch = async (...args) => {
     const requestUrl = args[0];
     const response = await originalFetch(...args);
 
     // 対象の URL をチェック
-    const url = new URL(requestUrl instanceof Request ? requestUrl.url : requestUrl.toString(), location.href);
-    if (url.origin !== location.origin || !targetUrls.some((path) => url.pathname.startsWith(path)))
+    const url = new URL(
+      requestUrl instanceof Request ? requestUrl.url : requestUrl.toString(),
+      location.href,
+    );
+    if (
+      url.origin !== location.origin ||
+      !targetUrls.some((path) => url.pathname.startsWith(path))
+    )
       return response;
 
     const clonedResponse = response.clone();
